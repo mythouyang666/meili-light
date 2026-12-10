@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Astronomy from '../public/assets/astronomy-2.1.19.js';
 globalThis.Astronomy=Astronomy;
-const {skyFor,clock,midnight,localDate,shift,minute,hour}=await import('../public/sky.mjs');
+const {skyFor,clock,midnight,localDate,shift,minute,hour,site,lunarGoldSunLimit}=await import('../public/sky.mjs');
 const {evaluate,prepare,models}=await import('../src/model.mjs');
 
 test('Beijing calendar handles midnight and year changes',()=>{
@@ -35,12 +35,28 @@ test('A thin crescent has no window, full moon has separate warm and silver ligh
   assert.equal(bright.moonless.length,1);
   assert.ok(bright.nightRise===bright.moonrise || Math.abs(bright.nightRise-bright.moonrise)<minute);
 });
+test('Twilight can exclude, preserve, or shorten a low Moon window at Feilaisi',()=>{
+  assert.equal(lunarGoldSunLimit,-10);
+  const early=skyFor('2026-12-24'), late=skyFor('2026-12-25'), partial=skyFor('2027-02-21');
+  const times=(s,k)=>s[k].map(w=>w.map(t=>clock(t,s.date)));
+  assert.equal(early.goldBeforeDusk,true);
+  assert.equal(clock(early.goldDusk),'19:20');
+  assert.deepEqual(early.lunarGold,[]);
+  assert.deepEqual(times(early,'silver'),[['19:15','次日 04:59']]);
+  assert.deepEqual(times(late,'lunarGold'),[['19:56','20:27']]);
+  assert.deepEqual(times(partial,'lunarGold'),[['20:01','20:14']]);
+  assert.equal(partial.lunarGold[0][0],partial.goldDusk);
+});
 test('Both seasons generate chronologically valid events, including a day with no Moon rise',()=>{
   let none=false;
   for(let i=0;i<40;i++){
     const s=skyFor(shift('2027-06-01',i));
     if(s.moonrise===null){none=true;assert.equal(s.moonVisible,null)}
     for(const [a,b] of [...s.solar,...s.silver,...s.lunarGold,...s.moonless])assert.ok(a<b);
+    for(const [a,b] of s.lunarGold)for(const instant of [a,(a+b)/2,b]){
+      const t=new Date(instant), eq=Astronomy.Equator('Sun',t,site,true,true);
+      assert.ok(Astronomy.Horizon(t,site,eq.ra,eq.dec).altitude<=lunarGoldSunLimit+0.001);
+    }
   }
   assert.ok(none);
 });

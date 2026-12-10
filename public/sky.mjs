@@ -1,6 +1,8 @@
 import terrain from './horizon.mjs';
 const A = globalThis.Astronomy;
 export const minute = 60000, hour = 60 * minute, day = 24 * hour;
+// Geometric altitude of the Sun's centre at the observation deck, in degrees.
+export const lunarGoldSunLimit = -10;
 export const localDate = (t = Date.now()) => new Date(t + 8 * hour).toISOString().slice(0,10);
 export const midnight = date => Date.parse(date + 'T00:00:00+08:00');
 export function clock(t, date) {
@@ -100,13 +102,16 @@ export function skyFor(date) {
     if(brightness>=0.65 && p.alt<4 && direct(p,0.26))samples.set(t,'gold');
     if(brightness>=0.5 && p.alt>=4 && position('Sun',t,site).alt<=-9)samples.set(t,'silver');
   }
-  const lunarGold=spans(evening[1],lunarEnd,t=>samples.get(t)==='gold',minute);
+  const goldDusk=cross(start,-1,lunarGoldSunLimit), goldDawn=cross(start+day,1,lunarGoldSunLimit);
+  const lowMoon=spans(evening[1],lunarEnd,t=>samples.get(t)==='gold',minute);
+  const lunarGold=lowMoon.map(([a,b])=>[Math.max(a,goldDusk),Math.min(b,goldDawn)]).filter(([a,b])=>a<b);
+  const goldBeforeDusk=lowMoon.length>0 && lowMoon.every(([,b])=>b<=goldDusk);
   const silver=spans(evening[1],lunarEnd,t=>samples.get(t)==='silver',minute);
   const moonless=spans(dark,tomorrow,t=>position('Moon',t,site).alt < -0.85,minute);
   const az=t=>t===null?null:round(position('Moon',t,site).az);
   return {date,dawn,nautical,morning,evening,nauticalEnd,dark,tomorrow,sunrise,sunset,
     moonrise,moonset,moonAz:az(moonrise),aboveAtSunset,nightRise,nightAz:az(nightRise),
     sunVisible:visibleRise('Sun',sunrise),moonVisible:visibleRise('Moon',moonrise),
-    phase,fraction,solar,lunarGold,silver,moonless};
+    phase,fraction,solar,lunarGold,silver,moonless,goldDusk,goldBeforeDusk};
 }
 export const lightDirection = (kind,time) => position(kind==='solar'?'Sun':'Moon',time,peak);

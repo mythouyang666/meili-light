@@ -1,4 +1,4 @@
-import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour} from './sky.mjs';
+import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit} from './sky.mjs?v=2';
 const $=s=>document.querySelector(s);
 const icons={
   help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.2 2.7Q12 12 12 14M12 17h.01"/>',
@@ -85,6 +85,7 @@ const art=k=>'<svg class="peakArt" viewBox="0 0 180 110" aria-hidden="true" fill
 (k==='solar'?'<circle cx="112" cy="38" r="22" fill="url(#gsolar)" stroke="currentColor" stroke-width=".9"/><circle cx="112" cy="38" r="28" stroke="currentColor" opacity=".3"/>':'<path d="M108 10a18 18 0 1 0 21 22 19 19 0 0 1-21-22" fill="currentColor"/><path d="M79 27h8m-4-4v8m61-16h6m-3-3v6" stroke="currentColor"/>')+
 '<path fill="url(#g'+k+')" d="M0 100 37 61 47 65 62 48 72 58 94 37 114 61 132 50 144 62 160 40 180 52V110H0Z"/><path stroke="currentColor" stroke-width="1.1" d="m4 98 33-37 10 4 15-17 10 10 22-21 20 24 18-11 12 12 16-22 20 12M31 90 72 58m-9 34 31-55-5 19 8 3-4 7 12 5m-9 19 36-40-9 22 9-2 14 9m-13 12 27-51-3 20 7 6-4 5 18 11M18 88l19-27-5 15 7-1m8-10 4 7m2-6 9-18 3 12"/></svg>';
 function noLight(k){
+  if(k==='lunarGold' && sky.goldBeforeDusk)return '太阳约 '+time(sky.goldDusk)+' 降到地平线下 '+Math.abs(lunarGoldSunLimit)+'°，届时低角度月光照亮山顶的时段已过。';
   const minimum=k==='silver'?50:65;
   if(sky.fraction*100 < minimum)return '月面照明约 '+Math.round(sky.fraction*100)+'%，月光偏弱。';
   return k==='silver'?'夜色、月亮高度和东坡受光条件未能同时满足。':'低角度月光与夜色没有重叠，难见暖色雪峰。';
@@ -173,7 +174,7 @@ function render(){
 }
 const criteria={
   solar:'主峰顶日面上缘预计越过东侧地形，至太阳中心高度约 4°。暖色常在窗口前段更明显。',
-  lunarGold:'太阳低于 −6°，月面照明至少 65%，月亮刚越过主峰东侧地形且高度低于 4°。暖色是否出现还受消光影响。',
+  lunarGold:'飞来寺的太阳中心须低于地平线 '+Math.abs(lunarGoldSunLimit)+'°，同时月面照明至少 65%，月光能越过东侧山脊直射主峰，且月亮中心高度低于 4°。这条经验线用于避开较亮的暮光和晨光。即使满足条件，雪峰能否显出暖色仍取决于大气透明度和云况。',
   silver:'太阳低于 −9°，月面照明至少 50%，月亮高度至少 4°，光线能直射近似东坡。'
 };
 function detail(k){
@@ -209,6 +210,8 @@ async function refresh(){
     if(!r.ok)throw Error();
     const json=await r.json();
     if(!json.days || !Number.isFinite(Date.parse(json.generated)))throw Error();
+    // A cached forecast from the old cutoff can still contain twilight-only windows.
+    if(json.lunarGoldSunLimit!==lunarGoldSunLimit)for(const entry of Object.values(json.days))entry.lunarGold=null;
     forecast=json;error='';
   }catch{error='气象资料暂时不可用，请稍后刷新。'}
   render();
