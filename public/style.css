@@ -73,7 +73,8 @@ h3{font-size:18px;font-weight:600;letter-spacing:.035em}
 .pairs b{font-size:14px;font-weight:540}
 .track{height:4px;display:block;border-radius:3px;overflow:hidden;background:#ffffff19;margin-top:5px}
 .track i{background:var(--accent);height:100%;border-radius:3px}
-.alternative button{color:var(--accent);font-size:14px;justify-content:space-between;width:100%;min-height:29px}
+.pairs+.alternative{margin-top:10px}
+.alternative button{color:var(--accent);font-size:14px;justify-content:space-between;text-align:left;width:100%;min-height:36px}
 .alternative span{font-size:13px;color:var(--muted)}
 .footnote{margin-top:13px;line-height:1.75}
 #moonphase{font-size:13px;gap:8px;color:#c7d6ed}

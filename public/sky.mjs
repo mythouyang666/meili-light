@@ -2,7 +2,7 @@ import terrain from './horizon.mjs';
 const A = globalThis.Astronomy;
 export const minute = 60000, hour = 60 * minute, day = 24 * hour;
 // Geometric altitude of the Sun's centre at the observation deck, in degrees.
-export const lunarGoldSunLimit = -10;
+export const lunarGoldSunLimit = -12, silverSunLimit = -10;
 export const localDate = (t = Date.now()) => new Date(t + 8 * hour).toISOString().slice(0,10);
 export const midnight = date => Date.parse(date + 'T00:00:00+08:00');
 export function clock(t, date) {
@@ -100,13 +100,15 @@ export function skyFor(date) {
     if(inc<0.15)continue;
     const brightness=A.Illumination('Moon',new Date(t)).phase_fraction;
     if(brightness>=0.65 && p.alt<4 && direct(p,0.26))samples.set(t,'gold');
-    if(brightness>=0.5 && p.alt>=4 && position('Sun',t,site).alt<=-9)samples.set(t,'silver');
+    if(brightness>=0.5 && p.alt>=4)samples.set(t,'silver');
   }
   const goldDusk=cross(start,-1,lunarGoldSunLimit), goldDawn=cross(start+day,1,lunarGoldSunLimit);
+  const silverDusk=cross(start,-1,silverSunLimit), silverDawn=cross(start+day,1,silverSunLimit);
+  const afterTwilight=(windows,dusk,dawn)=>windows.map(([a,b])=>[Math.max(a,dusk),Math.min(b,dawn)]).filter(([a,b])=>a<b);
   const lowMoon=spans(evening[1],lunarEnd,t=>samples.get(t)==='gold',minute);
-  const lunarGold=lowMoon.map(([a,b])=>[Math.max(a,goldDusk),Math.min(b,goldDawn)]).filter(([a,b])=>a<b);
+  const lunarGold=afterTwilight(lowMoon,goldDusk,goldDawn);
   const goldBeforeDusk=lowMoon.length>0 && lowMoon.every(([,b])=>b<=goldDusk);
-  const silver=spans(evening[1],lunarEnd,t=>samples.get(t)==='silver',minute);
+  const silver=afterTwilight(spans(evening[1],lunarEnd,t=>samples.get(t)==='silver',minute),silverDusk,silverDawn);
   const moonless=spans(dark,tomorrow,t=>position('Moon',t,site).alt < -0.85,minute);
   const az=t=>t===null?null:round(position('Moon',t,site).az);
   return {date,dawn,nautical,morning,evening,nauticalEnd,dark,tomorrow,sunrise,sunset,
@@ -115,3 +117,19 @@ export function skyFor(date) {
     phase,fraction,solar,lunarGold,silver,moonless,goldDusk,goldBeforeDusk};
 }
 export const lightDirection = (kind,time) => position(kind==='solar'?'Sun':'Moon',time,peak);
+
+export const moonSearchNights=62;
+// Each step checks one observing night. The browser can yield or cancel between steps.
+export function* nextMoonWindows(afterDate,readSky=skyFor){
+  const pending=new Set(['lunarGold','silver']);
+  for(let offset=1;offset<=moonSearchNights&&pending.size;offset++){
+    const date=shift(afterDate,offset);
+    if(date>'2099-12-31')break; // Last year supported by the date picker.
+    const night=readSky(date), found={};
+    for(const kind of pending)if(night[kind].length){
+      found[kind]={date,window:night[kind][0]};
+      pending.delete(kind);
+    }
+    yield found;
+  }
+}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Astronomy from '../public/assets/astronomy-2.1.19.js';
 globalThis.Astronomy=Astronomy;
-const {skyFor,clock,midnight,localDate,shift,minute,hour,site,lunarGoldSunLimit}=await import('../public/sky.mjs');
+const {skyFor,clock,midnight,localDate,shift,minute,hour,day,site,lunarGoldSunLimit,silverSunLimit,nextMoonWindows,moonSearchNights}=await import('../public/sky.mjs');
 const {evaluate,prepare,models}=await import('../src/model.mjs');
 
 test('Beijing calendar handles midnight and year changes',()=>{
@@ -36,16 +36,38 @@ test('A thin crescent has no window, full moon has separate warm and silver ligh
   assert.ok(bright.nightRise===bright.moonrise || Math.abs(bright.nightRise-bright.moonrise)<minute);
 });
 test('Twilight can exclude, preserve, or shorten a low Moon window at Feilaisi',()=>{
-  assert.equal(lunarGoldSunLimit,-10);
+  assert.equal(lunarGoldSunLimit,-12);
+  assert.equal(silverSunLimit,-10);
   const early=skyFor('2026-12-24'), late=skyFor('2026-12-25'), partial=skyFor('2027-02-21');
   const times=(s,k)=>s[k].map(w=>w.map(t=>clock(t,s.date)));
   assert.equal(early.goldBeforeDusk,true);
-  assert.equal(clock(early.goldDusk),'19:20');
+  assert.equal(clock(early.goldDusk),'19:29');
   assert.deepEqual(early.lunarGold,[]);
-  assert.deepEqual(times(early,'silver'),[['19:15','次日 04:59']]);
+  assert.deepEqual(times(early,'silver'),[['19:20','次日 04:59']]);
   assert.deepEqual(times(late,'lunarGold'),[['19:56','20:27']]);
-  assert.deepEqual(times(partial,'lunarGold'),[['20:01','20:14']]);
+  assert.deepEqual(times(partial,'lunarGold'),[['20:10','20:14']]);
   assert.equal(partial.lunarGold[0][0],partial.goldDusk);
+  const d='2026-12-28', silverDawn=Astronomy.SearchAltitude('Sun',site,1,new Date(midnight(d)+day),1.01,-10);
+  assert.equal(skyFor(d).silver.at(-1)[1],silverDawn.date.getTime());
+});
+test('Next Moon windows use the observing date even with no weather or an existing window',()=>{
+  const after=d=>Object.assign({},...nextMoonWindows(d));
+  const first=after('2026-12-10');
+  assert.equal(first.lunarGold.date,'2026-12-25');
+  assert.equal(first.silver.date,'2026-12-17');
+  const on=after(first.lunarGold.date);
+  assert.equal(on.lunarGold.date,'2026-12-26');
+  const beyond=after('2026-12-29');
+  assert.equal(beyond.lunarGold.date,'2027-01-23');
+  assert.deepEqual(beyond.lunarGold.window,skyFor('2027-01-23').lunarGold[0]);
+  assert.equal(beyond.silver.date,'2026-12-30');
+  assert.equal(localDate(beyond.silver.window[0]),'2026-12-31');
+});
+test('Next Moon search ends cleanly at the search and picker boundaries',()=>{
+  const empty=()=>({lunarGold:[],silver:[]});
+  assert.equal([...nextMoonWindows('2026-12-07',empty)].length,moonSearchNights);
+  assert.equal([...nextMoonWindows('2099-12-30',empty)].length,1);
+  assert.equal([...nextMoonWindows('2099-12-31',empty)].length,0);
 });
 test('Both seasons generate chronologically valid events, including a day with no Moon rise',()=>{
   let none=false;
@@ -53,9 +75,9 @@ test('Both seasons generate chronologically valid events, including a day with n
     const s=skyFor(shift('2027-06-01',i));
     if(s.moonrise===null){none=true;assert.equal(s.moonVisible,null)}
     for(const [a,b] of [...s.solar,...s.silver,...s.lunarGold,...s.moonless])assert.ok(a<b);
-    for(const [a,b] of s.lunarGold)for(const instant of [a,(a+b)/2,b]){
+    for(const [k,limit] of Object.entries({lunarGold:lunarGoldSunLimit,silver:silverSunLimit}))for(const [a,b] of s[k])for(const instant of [a,(a+b)/2,b]){
       const t=new Date(instant), eq=Astronomy.Equator('Sun',t,site,true,true);
-      assert.ok(Astronomy.Horizon(t,site,eq.ra,eq.dec).altitude<=lunarGoldSunLimit+0.001);
+      assert.ok(Astronomy.Horizon(t,site,eq.ra,eq.dec).altitude<=limit+0.001);
     }
   }
   assert.ok(none);

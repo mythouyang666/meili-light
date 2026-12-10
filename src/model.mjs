@@ -1,4 +1,4 @@
-import { day, hour, minute, localDate, lightDirection, skyFor, lunarGoldSunLimit } from '../public/sky.mjs';
+import { day, hour, minute, localDate, lightDirection, skyFor, lunarGoldSunLimit, silverSunLimit } from '../public/sky.mjs';
 export const models = { EC: ['ecmwf_ifs025', 51, 16], GFS: ['gfs_seamless', 31, 35] };
 // Peak, observation deck, then ~50 km up-light at azimuths 60°, 90°, 120°.
 const points = [[28.43863,98.68491],[28.4412,98.87618],[28.6625,99.128],[28.438,99.196],[28.213,99.127]];
@@ -87,5 +87,5 @@ export function predict(inputs,now=Date.now()){
     const date=localDate(now+n*day),sky=skyFor(date);
     days[date]=Object.fromEntries(['solar','lunarGold','silver'].map(k=>[k,forecastWindow(k,sky[k],inputs)]));
   }
-  return {generated:new Date(now).toISOString(),models:Object.keys(inputs),lunarGoldSunLimit,days};
+  return {generated:new Date(now).toISOString(),models:Object.keys(inputs),lunarGoldSunLimit,silverSunLimit,days};
 }

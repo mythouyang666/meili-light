@@ -7,10 +7,10 @@
 <title>梅里雪山光照预报 · 飞来寺观景台</title>
 <meta name="description" content="从飞来寺看卡瓦格博。查询日照金山、月照金山、月照银山的受光窗口与 EC、GFS 集合预报，规划蓝调和星空拍摄。">
 <link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="preload" as="image" href="assets/kawagarbo.jpg">
 <script src="assets/astronomy-2.1.19.js" defer></script>
-<script type="module" src="app.mjs?v=2"></script>
+<script type="module" src="app.mjs?v=3"></script>
 </head>
 <body>
 <header>
@@ -36,7 +36,7 @@
     <div class="line heading"><h2>观赏预报</h2><small id="fresh" role="status">正在读取集合预报…</small></div>
     <div id="disclaimer"></div>
     <div id="cards" aria-live="polite"></div>
-    <p class="footnote">概率为符合观赏条件的集合成员比例，未经现场观测校准。窗口按晴空估算，月光拍摄按当晚至次晨计算。</p>
+    <p class="footnote">月光窗口按当晚至次晨计算。“下一次窗口”从所选观测夜之后查找，按晴空估算。气象资料覆盖时另列概率，表示符合观赏条件的集合成员比例，未经现场观测校准。</p>
   </section>
   <section>
     <div class="line heading"><h2>摄影时间表</h2><div id="moonphase"></div></div>

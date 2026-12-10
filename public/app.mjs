@@ -1,4 +1,4 @@
-import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit} from './sky.mjs?v=2';
+import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit,silverSunLimit,nextMoonWindows,moonSearchNights} from './sky.mjs?v=3';
 const $=s=>document.querySelector(s);
 const icons={
   help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.2 2.7Q12 12 12 14M12 17h.01"/>',
@@ -25,7 +25,10 @@ if(valid(query))date=query;
 if(date<today || date>=shift(today,7))anchor=date;
 const skyCache=new Map();
 function getSky(d){
-  if(!skyCache.has(d))skyCache.set(d,skyFor(d));
+  if(!skyCache.has(d)){
+    if(skyCache.size>=180)skyCache.delete(skyCache.keys().next().value);
+    skyCache.set(d,skyFor(d));
+  }
   return skyCache.get(d);
 }
 const time=t=>clock(t,date);
@@ -90,10 +93,34 @@ function noLight(k){
   if(sky.fraction*100 < minimum)return '月面照明约 '+Math.round(sky.fraction*100)+'%，月光偏弱。';
   return k==='silver'?'夜色、月亮高度和东坡受光条件未能同时满足。':'低角度月光与夜色没有重叠，难见暖色雪峰。';
 }
-function nextWindow(k){
-  if(date<today)return null;
-  const dates=Object.keys(forecast?.days||{});
-  return dates.find(d=>d>date&&data(d)?.[k]);
+let searchDate,searchTimer,upcoming={};
+function nextLink(k){
+  const hit=upcoming[k];
+  if(hit===undefined)return '<span>正在查找下一次窗口…</span>';
+  if(!hit)return '<span>'+ (shift(date,moonSearchNights)>'2099-12-31'?'到可选日期末尾':'随后 '+moonSearchNights+' 晚')+'未找到天文窗口</span>';
+  const d=hit.date,[a,b]=hit.window;
+  const label=(d.slice(0,4)!==date.slice(0,4)?d.slice(0,4)+'/':'')+md(d)+'　'+clock(a,d)+'–'+(localDate(a)===localDate(b)?clock(b):clock(b,d));
+  return '<button data-date="'+d+'" aria-label="'+kinds[k]+'下一次窗口 '+showDate(d)+' '+clock(a,d)+'至'+clock(b,d)+'">下一次窗口　'+label+icon('right')+'</button>'+
+    '<span>天文窗口 · '+(data(d)?.[k]?'点击查看天气概率':!forecast&&!error?'天气资料读取中':'暂无对应天气概率')+'</span>';
+}
+function searchAfter(d){
+  if(searchDate===d)return;
+  clearTimeout(searchTimer);
+  searchDate=d;upcoming={};
+  const nights=nextMoonWindows(d,getSky);
+  function step(){
+    if(searchDate!==d)return;
+    const {value,done}=nights.next();
+    for(const k of ['lunarGold','silver']){
+      if(value?.[k])upcoming[k]=value[k];
+      else if(done&&upcoming[k]===undefined)upcoming[k]=null;
+      else continue;
+      const slot=$('#next-'+k);
+      if(slot)slot.innerHTML=nextLink(k);
+    }
+    if(!done)searchTimer=setTimeout(step,0);
+  }
+  searchTimer=setTimeout(step,0);
 }
 function summary(k,f){
   if(!sky[k].length)return noLight(k);
@@ -112,13 +139,14 @@ function pair(k,m){
   return '<div><div class="stat"><span>'+k+'</span><b>'+percent(m?.pct)+'</b></div><div class="track"><i style="width:'+(m?.pct||0)+'%"></i></div></div>';
 }
 function card(k){
-  const f=data(date)?.[k], has=!!sky[k].length, future=!has&&nextWindow(k);
+  const has=!!sky[k].length, f=has?data(date)?.[k]:null;
   const quality=f?f.pct<20?'机会很低':f.pct<40?'机会较低':f.pct<60?'有机会':f.pct<80?'机会较高':'机会很高':'';
   return '<article class="card '+k+'">'+art(k)+'<div class="cardhead"><div class="label">'+icon(k)+'<h3>'+kinds[k]+'</h3></div><button class="info" data-kind="'+k+'" aria-label="'+kinds[k]+'详情">详情'+icon('right')+'</button></div>'+
     '<div class="score">'+(f?'<b>'+f.pct+'<em>%</em></b><span>'+quality+'</span>':'<b class="no">'+(!has?'无窗口':!forecast&&!error?'读取中':'暂无概率')+'</b>')+'</div>'+
     '<div class="when '+(has?'':'empty')+'">'+(has?ranges(sky[k]):k==='silver'?'今晚不宜拍摄银山':'今晚不宜拍摄月照金山')+'</div>'+
     '<p class="desc">'+summary(k,f)+'</p>'+
-    (has?'<div class="pairs">'+pair('EC',f?.EC)+pair('GFS',f?.GFS)+'</div>':'<div class="alternative">'+(future?'<button data-date="'+future+'">下次窗口　'+md(future)+icon('right')+'</button>':'<span>点击详情查看受光条件</span>')+'</div>')+'</article>';
+    (has?'<div class="pairs">'+pair('EC',f?.EC)+pair('GFS',f?.GFS)+'</div>':'')+
+    (k==='solar'?'':'<div class="alternative" id="next-'+k+'">'+nextLink(k)+'</div>')+'</article>';
 }
 function phaseSVG(){
   const width=20*sky.fraction, side=sky.phase<180?1:0;
@@ -151,6 +179,7 @@ function trend(){
 }
 function render(){
   sky=getSky(date);
+  searchAfter(date);
   $('#chosen').textContent=showDate(date);
   $('#dates').innerHTML=Array.from({length:7},(_,i)=>{
     const d=shift(anchor,i);
@@ -175,7 +204,7 @@ function render(){
 const criteria={
   solar:'主峰顶日面上缘预计越过东侧地形，至太阳中心高度约 4°。暖色常在窗口前段更明显。',
   lunarGold:'飞来寺的太阳中心须低于地平线 '+Math.abs(lunarGoldSunLimit)+'°，同时月面照明至少 65%，月光能越过东侧山脊直射主峰，且月亮中心高度低于 4°。这条经验线用于避开较亮的暮光和晨光。即使满足条件，雪峰能否显出暖色仍取决于大气透明度和云况。',
-  silver:'太阳低于 −9°，月面照明至少 50%，月亮高度至少 4°，光线能直射近似东坡。'
+  silver:'飞来寺的太阳中心须低于地平线 '+Math.abs(silverSunLimit)+'°，月面照明至少 50%，月亮高度至少 4°，光线能直射近似东坡。'
 };
 function detail(k){
   const f=data(date)?.[k];
@@ -211,7 +240,9 @@ async function refresh(){
     const json=await r.json();
     if(!json.days || !Number.isFinite(Date.parse(json.generated)))throw Error();
     // A cached forecast from the old cutoff can still contain twilight-only windows.
-    if(json.lunarGoldSunLimit!==lunarGoldSunLimit)for(const entry of Object.values(json.days))entry.lunarGold=null;
+    for(const [kind,limit] of Object.entries({lunarGold:lunarGoldSunLimit,silver:silverSunLimit})){
+      if(json[kind+'SunLimit']!==limit)for(const entry of Object.values(json.days))entry[kind]=null;
+    }
     forecast=json;error='';
   }catch{error='气象资料暂时不可用，请稍后刷新。'}
   render();
