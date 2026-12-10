@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a121d">
+<title>梅里雪山光照预报 · 飞来寺观景台</title>
+<meta name="description" content="从飞来寺看卡瓦格博。查询日照金山、月照金山、月照银山的受光窗口与 EC、GFS 集合预报，规划蓝调和星空拍摄。">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" as="image" href="assets/kawagarbo.jpg">
+<script src="assets/astronomy-2.1.19.js" defer></script>
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav>
+      <a href="./" class="brand"><img src="assets/mark.svg" alt="" width="41" height="36">梅里光影</a>
+      <div class="tools"><button id="method"><i data-icon="help"></i>预报说明</button><button id="share"><i data-icon="share"></i>分享</button></div>
+    </nav>
+    <div class="intro">
+      <div class="location"><i data-icon="pin"></i>云南 · 德钦　飞来寺观景台</div>
+      <h1>梅里雪山光照预报</h1>
+      <div class="view">面向卡瓦格博峰 <span></span> 海拔 6,740 m <span></span> 正西 269°</div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="calendar" aria-label="选择观测日期">
+    <div class="line"><div class="dateGroup"><button id="openDate" aria-label="打开日期选择器"><i data-icon="calendar"></i><b id="chosen"></b><i data-icon="down"></i></button><button id="today">今天</button></div>
+      <div class="zone">北京时间 <span>UTC+8</span></div></div>
+    <div class="week"><button id="prev" aria-label="上一周"><i data-icon="left"></i></button><div id="dates"></div><button id="next" aria-label="下一周"><i data-icon="right"></i></button></div>
+  </section>
+  <section aria-label="雪山光照预报">
+    <div class="line heading"><h2>观赏预报</h2><small id="fresh" role="status">正在读取集合预报…</small></div>
+    <div id="disclaimer"></div>
+    <div id="cards" aria-live="polite"></div>
+    <p class="footnote">概率为符合观赏条件的集合成员比例，未经现场观测校准。窗口按晴空估算，月光拍摄按当晚至次晨计算。</p>
+  </section>
+  <section>
+    <div class="line heading"><h2>摄影时间表</h2><div id="moonphase"></div></div>
+    <div id="times"></div>
+    <p class="footnote">日月升落按水平地平线计算。主峰可能先受光，观景台稍后才看见日月越过山脊。实际时间受地形和折射影响。</p>
+  </section>
+  <section>
+    <div class="line heading"><h2>多日对比</h2><small>选择一行查看当天详情</small></div>
+    <div id="trend"></div>
+  </section>
+  <footer>
+    <div>数据来自 <a href="https://open-meteo.com/en/docs/ensemble-api">Open-Meteo</a> · ECMWF IFS ENS · NOAA GEFS　<span>天文计算 <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a></span></div>
+    <div>地形 <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen / SRTM</a> · 机位 <a href="https://www.openstreetmap.org/node/3154070663">© OpenStreetMap</a>　题图 <a href="https://commons.wikimedia.org/wiki/File:Kawagarbo_Sunrise_banner.jpg">归零者 · 卡瓦格博日出</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>，自适应裁切）</div>
+    <div><a href="https://github.com/mythouyang666/meili-light">项目源码</a>　·　本站仅供摄影规划参考</div>
+  </footer>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="line"><h2 id="dialogTitle"></h2><button class="close" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
+<div id="toast" role="status"></div>
+<noscript>请启用 JavaScript 查看飞来寺光照预报。</noscript>
+</body>
+</html>
