@@ -15,3 +15,14 @@ export const viewpoints={
   wunongding:viewpoint('wunongding','雾浓顶',28.45011,98.911,551208116)
 };
 export const snapshotBase=id=>id===defaultSite?'forecast':'forecast-'+id;
+
+// Follow the great circle used for the deck-to-summit bearing and distance.
+export function sightPoint(id,fraction){
+  const s=viewpoints[id];
+  if(fraction===0)return {lat:s.lat,lon:s.lon};
+  if(fraction===1)return {lat:summit.lat,lon:summit.lon};
+  const a=s.lat*rad,b=s.bearing*rad,d=s.distanceKm*fraction/6371;
+  const lat=Math.asin(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(b));
+  const lon=s.lon*rad+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(lat));
+  return {lat:lat/rad,lon:lon/rad};
+}

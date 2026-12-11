@@ -1,11 +1,12 @@
 // Same sunrise and initialisation as the published ground forecast. The 0.25° EC
 // product supplies pressure levels unavailable in the finer EC surface product.
 import {solarLayout,interpolate} from './solar.mjs';
-import {summit,viewpoints} from '../public/viewpoints.mjs';
+import {summit,sightPoint} from '../public/viewpoints.mjs';
 import terrain from '../public/horizon.mjs';
 
 export const rayKm=[45,95,146,210,275,330,382];
-const levels=[700,600,500,400,300,250,200,150,100];
+export const sectionFractions=[0,.25,.5,.75,1];
+const levels=[850,800,700,600,500,400,300,250,200,150,100];
 const variables=['surface_pressure',...levels.flatMap(p=>['geopotential_height_'+p+'hPa','cloud_cover_'+p+'hPa'])];
 const modelIds={EC:'ecmwf_ifs025',ICON:'icon_global'};
 export function rayHeight(km){
@@ -33,10 +34,6 @@ function column(row,model,time){
   }
   return result;
 }
-function midPoint(id){
-  const site=viewpoints[id];
-  return {lat:(site.lat+summit.lat)/2,lon:(site.lon+summit.lon)/2};
-}
 async function readRun(url){
   const res=await fetch(url,{signal:AbortSignal.timeout(40000)});
   if(!res.ok)throw Error('HTTP '+res.status);
@@ -55,7 +52,7 @@ export async function addCloudProfiles(products,getJson=readRun){
     for(const f of forecasts){
       // Use the actual sunrise bearing (before rounding for display).
       const path=solarLayout(f.diagnostics.bearing,f.siteId).filter(p=>p.name.startsWith('path'));
-      const spots=[viewpoints[f.siteId],midPoint(f.siteId),summit,...path];
+      const spots=[...sectionFractions.map(t=>sightPoint(f.siteId,t)),...path];
       for(const p of spots)points.set(key(p),p);
       locations.set(f,spots.map(key));
     }
@@ -81,8 +78,9 @@ export async function addCloudProfiles(products,getJson=readRun){
       const columns={};
       for(const [name,model] of Object.entries(modelIds)){
         const profiles=locations.get(f).map(k=>rows.has(k)?column(rows.get(k),model,f.time):[]);
-        const [deck,mid,peak,...ray]=profiles;
-        columns[name]={deck:deck.filter(([h])=>h===null||h>=ground),
+        const section=profiles.slice(0,sectionFractions.length),ray=profiles.slice(sectionFractions.length);
+        const [deck,,mid,,peak]=section;
+        columns[name]={section,deck:deck.filter(([h])=>h===null||h>=ground),
           peak:sampleHeight(peak,summit.height),middle:sampleHeight(mid,(ground+summit.height)/2),
           ray:ray.map((p,i)=>sampleHeight(p,rayHeight(rayKm[i])))};
       }

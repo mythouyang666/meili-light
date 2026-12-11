@@ -1,5 +1,6 @@
 import {addCloudProfiles} from '../src/cloud-profile.mjs';
-import {proPanel} from './pro.mjs';
+import {proPanel,sectionTop} from './pro.mjs';
+import {sectionResult} from './transect.mjs';
 import {viewpoints,defaultSite} from './viewpoints.mjs';
 import {solarMethod,solarDates,solarRun,requestSolar} from '../src/solar.mjs';
 import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit,silverSunLimit,nextMoonWindows,moonSearchNights} from './sky.mjs';
@@ -28,6 +29,7 @@ const valid=d=>/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(midnight(d))&&local
 const localFile=location.protocol==='file:';
 const pageParams=new URLSearchParams(location.search);
 const professional=pageParams.get('mode')==='pro';
+const sectionOptions={model:'EC',choice:'auto'};
 const selected=pageParams.get('site');
 const siteId=Object.hasOwn(viewpoints,selected)?selected:defaultSite;
 const deck=viewpoints[siteId];
@@ -71,7 +73,8 @@ const solarAttempts=new Map(),profileAttempts=new Set();
 function fillMissingProfile(f){
   if(!professional||!f?.diagnostics||!solarDates(Date.now()).includes(f.date))return;
   const columns=f.diagnostics.vertical;
-  if(['EC','ICON'].every(n=>Number.isFinite(columns?.[n]?.peak)))return;
+  const usableColumn=c=>Array.isArray(c)&&c.some((r,i)=>i>0&&[...r,...c[i-1]].every(Number.isFinite));
+  if(['EC','ICON'].every(n=>Number.isFinite(columns?.[n]?.peak)&&columns[n].section?.length===5&&columns[n].section.every(usableColumn)))return;
   const key=f.date+'/'+f.runUTC;
   if(profileAttempts.has(key))return;
   profileAttempts.add(key);
@@ -81,10 +84,13 @@ function fillMissingProfile(f){
     if(current?.runUTC!==f.runUTC||current.time!==f.time||!copy.diagnostics.vertical)return;
     for(const n of ['EC','ICON']){
       const profile=copy.diagnostics.vertical[n];
-      if(Number.isFinite(profile?.peak)){
-        current.diagnostics.vertical??={};
-        current.diagnostics.vertical[n]=profile;
-      }
+      if(!profile?.section?.some(usableColumn))continue;
+      current.diagnostics.vertical??={};
+      const old=current.diagnostics.vertical[n];
+      current.diagnostics.vertical[n]={deck:usableColumn(profile.deck)?profile.deck:(old?.deck||[]),
+        peak:profile.peak??old?.peak??null,middle:profile.middle??old?.middle??null,
+        ray:profile.ray.map((v,i)=>v??old?.ray?.[i]??null),
+        section:profile.section.map((v,i)=>usableColumn(v)?v:(old?.section?.[i]||[]))};
     }
     rememberSnapshot(forecast);
     if(date===f.date)render();
@@ -256,7 +262,7 @@ function render(){
   $('#proPanel').hidden=!professional;
   if(professional){
     const content=$('#proContent');
-    const html=(!forecast&&!error)?'<p class="pro-note">正在读取所选机位的预报…</p>':proPanel(data(date)?.solar,siteId,date);
+    const html=(!forecast&&!error)?'<p class="pro-note">正在读取所选机位的预报…</p>':proPanel(data(date)?.solar,siteId,date,sectionOptions);
     if(content.savedHTML!==html){content.innerHTML=html;content.savedHTML=html}
     fillMissingProfile(data(date)?.solar);
   }
@@ -292,6 +298,13 @@ function render(){
   $('#cards').innerHTML=Object.keys(kinds).map(card).join('');
   renderTimes();trend();
 }
+$('#proContent').addEventListener('change',event=>{
+  if(!['section-eye','section-model'].includes(event.target.id))return;
+  sectionOptions.model=$('#section-model').value;
+  sectionOptions.choice=$('#section-eye').value;
+  const f=data(date)?.solar;
+  $('#section-result').innerHTML=sectionResult(f,siteId,sectionOptions,sectionTop(f,siteId,sectionOptions.model));
+});
 const criteria={
   solar:'主峰顶日面上缘预计越过东侧地形，至太阳中心高度约 4°。暖色常在窗口前段更明显。',
   lunarGold:deck.name+'的太阳中心须低于地平线 '+Math.abs(lunarGoldSunLimit)+'°，同时月面照明至少 65%，月光能越过东侧山脊直射主峰，且月亮中心高度低于 4°。这条经验线用于避开较亮的暮光和晨光。即使满足条件，雪峰能否显出暖色仍取决于大气透明度和云况。',

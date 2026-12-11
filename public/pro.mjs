@@ -2,6 +2,7 @@ import {rayKm,rayHeight} from '../src/cloud-profile.mjs';
 import terrain from './horizon.mjs';
 import {summit} from './viewpoints.mjs';
 import {clock,localDate} from './sky.mjs';
+import {sectionFigure} from './transect.mjs';
 
 const names=['EC','ICON'];
 const valid=v=>Number.isFinite(v)&&v>=0&&v<=100;
@@ -123,9 +124,13 @@ function fallback(f){
   if(!rows.length)return summaryBox('当前批次缺少专业分层资料','地面概率仍可在下方查看，云上可见性待定。');
   return summaryBox('远期集合参考',availability)+table(['模式','峰区平均总云量','有降水成员','来光方向多云成员'],rows,'集合诊断');
 }
-export function proPanel(f,siteId,date){
+export function sectionTop(f,siteId,model){
+  return cloudTopBand(f?.diagnostics?.vertical?.[model]?.deck,terrain.sites[siteId].ground);
+}
+export function proPanel(f,siteId,date,options={}){
   const assessment=assessSunlight(f,siteId);
-  if(!assessment)return fallback(f);
+  const figure=sectionFigure(f,siteId,options,sectionTop(f,siteId,options.model||'EC'));
+  if(!assessment)return fallback(f)+figure;
   const d=f.diagnostics,va=d.vertical?.EC,vb=d.vertical?.ICON;
   const issue=Date.parse(f.runUTC+'Z');
   function row(label,a,b){return [label,pct(a),pct(b),condition(a,b)]}
@@ -156,6 +161,7 @@ export function proPanel(f,siteId,date){
     summaryBox(assessment.headline,assessment.explanation)+
     '<p class="pro-light"><b>峰顶能否受光</b>　'+assessment.lighting+'</p>'+notes+
     '<p class="pro-note"><b>EC</b>　'+modelText('EC')+'<br><b>ICON</b>　'+modelText('ICON')+'</p>'+
+    figure+
     '<h4>从观景台到峰顶</h4>'+table(['位置与高度','EC','ICON','两模式判断'],rows,'各位置云量')+
     '<p class="pro-note">EC 预计机位水平能见度 '+vis+'。云量表示格点内的覆盖比例。低云可能在峰顶以下，峰顶高度一行更接近“山尖会不会被云盖住”。</p>'+
     '<details><summary>日出光路 · 查看 7 个采样点</summary><p class="pro-note">由主峰朝日出方位 '+f.az+'° 取样。上层高云量与光线所处高度的云量分别列出，数值按 EC / ICON 排列。</p>'+

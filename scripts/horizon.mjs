@@ -2,7 +2,7 @@
 // N27E098 ... N29E100.hgt.gz from elevation-tiles-prod/skadi/{Nlat}/.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {viewpoints,summit} from '../public/viewpoints.mjs';
+import {viewpoints,summit,sightPoint} from '../public/viewpoints.mjs';
 const root=process.argv[2], tiles=new Map(), rad=Math.PI/180;
 const radius=6371000;
 function elevation(lat,lon){
@@ -31,6 +31,16 @@ function skyline(lat,lon,z,limit){
   }
   return angles;
 }
+const section={};
+for(const site of Object.values(viewpoints)){
+  section[site.id]=Array.from({length:257},(_,i)=>{
+    const p=sightPoint(site.id,i/256),z=elevation(p.lat,p.lon);
+    if(z<0)throw Error('Missing transect terrain at '+p.lat+','+p.lon);
+    return z;
+  });
+}
+writeFileSync('public/section-terrain.mjs','export default '+JSON.stringify(section)+';\n');
+if(process.argv.includes('--section-only'))process.exit(0);
 const sites={};
 for(const {id,lat,lon} of Object.values(viewpoints)){
   const ground=elevation(lat,lon);
