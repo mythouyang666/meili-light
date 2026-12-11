@@ -27,6 +27,8 @@ for(const name of Object.keys(models)){
   }
 }
 const solar=await sunlight,files=[];
+const {addCloudProfiles}=await import('../src/cloud-profile.mjs');
+await addCloudProfiles(solar).catch(e=>console.warn('专业模式剖面未完成',e.message));
 for(const id of ids){
   const sources=inputs[id];
   if(!Object.keys(sources).length)throw Error(id+' has no ensemble data');

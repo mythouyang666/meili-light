@@ -36,7 +36,7 @@ function reach(altitude,top){
   return r*Math.atan2(t*Math.cos(a),r+h+t*Math.sin(a));
 }
 const reaches=[8,10,12,14].flatMap(top=>[-.5,.25,1].map(alt=>reach(alt,top)));
-function interpolate(row,key,t){
+export function interpolate(row,key,t){
   const stamps=row.hourly.time,arr=row.hourly[key],x=(t-stamps[0])/3600,i=Math.floor(x),j=Math.ceil(x);
   if(i<0||j>=stamps.length||!Number.isFinite(arr?.[j]))return null;
   if(key.startsWith('precipitation_'))return arr[j];
@@ -85,7 +85,13 @@ export function inferSolar(sky,run,samples){
     const trend=clamp(.5+.35*clamp((mp-m0)/40)-.2*falling-.15*acceleration-.15*clamp((high(-2)-h0)/50)-.1*(shear.length?clamp(mean(shear)/10):0)*falling);
     const rain=mean(['deck','peak'].map(n=>v(n,'precipitation')));
     const features=[clamp(.5+(m0-60)/70),clamp(.5+(h0-50)/70),clamp((.65*l0+.35*Math.max(l0,v('deck','cloud_cover_low'))-10*sustained)/100),clamp(rain/.4),clamp((l1-l0-Math.max(0,l2-l1)-10)/50)*clamp(l1/60),trend];
-    return {features,mid:Math.round(m0),high:Math.round(h0),low:Math.round(l0)};
+    const lowAt=distance=>Math.round(mean(near.filter(n=>n.startsWith('near'+distance+'_')).map(n=>v(n,'cloud_cover_low'))));
+    const spatial={
+      rain:Math.max(v('deck','precipitation'),v('peak','precipitation')),deck:Math.round(v('deck','cloud_cover_low')),middle:lowAt(10),nearPeak:lowAt(5),
+      peakLow:value('peak','cloud_cover_low',model),peakMid:Math.round(v('peak','cloud_cover_mid')),
+      rayHigh:[...path].sort((a,b)=>Number(a.slice(4))-Number(b.slice(4))).map(n=>Math.round(v(n,'cloud_cover_high')))
+    };
+    return {features,spatial,mid:Math.round(m0),high:Math.round(h0),low:Math.round(l0)};
   }
   const ec=byModel(EC),icon=byModel(ICON);
   const x=ec.features.map((v,i)=>.6*v+.4*icon.features[i]);
@@ -108,7 +114,7 @@ export function inferSolar(sky,run,samples){
   const unadjusted=Math.round(clamp(score,1,99));
   score=clamp(score,1,99)*(1-.75*blocked);
   const diagnostic=m=>({low:m.low,mid:m.mid,high:m.high});
-  return {method:solarMethod,siteId,date:sky.date,runUTC:run,time:sky.centre,pct:Math.round(clamp(score,1,99)),az:Math.round(sky.az),
+  return {diagnostics:{version:1,bearing:sky.az,EC:ec.spatial,ICON:icon.spatial},method:solarMethod,siteId,date:sky.date,runUTC:run,time:sky.centre,pct:Math.round(clamp(score,1,99)),az:Math.round(sky.az),
     visibilityM:Math.round(vis),sightlinePenalty:unadjusted-Math.round(clamp(score,1,99)),referenceRun:run===shift(sky.date,-1)+'T00:00',EC:diagnostic(ec),ICON:diagnostic(icon)};
 }
 // Use a completed 00/12 UTC run. For a given morning, never select a later run than the one validated.

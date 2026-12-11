@@ -1,3 +1,5 @@
+import {addCloudProfiles} from '../src/cloud-profile.mjs';
+import {proPanel} from './pro.mjs';
 import {viewpoints,defaultSite} from './viewpoints.mjs';
 import {solarMethod,solarDates,solarRun,requestSolar} from '../src/solar.mjs';
 import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit,silverSunLimit,nextMoonWindows,moonSearchNights} from './sky.mjs';
@@ -24,7 +26,9 @@ const showDate=d=>d.split('-').map(Number).map((n,i)=>n+'年月日'[i]).join('')
 let today=localDate(), date=today, anchor=today, sky, forecast, error, expanded=false;
 const valid=d=>/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(midnight(d))&&localDate(midnight(d))===d;
 const localFile=location.protocol==='file:';
-const selected=new URLSearchParams(location.search).get('site');
+const pageParams=new URLSearchParams(location.search);
+const professional=pageParams.get('mode')==='pro';
+const selected=pageParams.get('site');
 const siteId=Object.hasOwn(viewpoints,selected)?selected:defaultSite;
 const deck=viewpoints[siteId];
 const trial=siteId!==defaultSite;
@@ -33,9 +37,10 @@ document.title='梅里雪山光照预报 · '+deck.name+'观景台';
 $('#bearing').textContent='向西 '+Math.round(deck.bearing)+'°';
 $('#siteMap').href='https://www.openstreetmap.org/node/'+deck.osm;
 $('#calibrationNote').textContent=calibrationNote;
-function pageQuery(id,d){
+function pageQuery(id,d,pro=professional){
   const params=new URLSearchParams({site:id});
   if(d)params.set('date',d);
+  if(pro)params.set('mode','pro');
   return '?'+params;
 }
 const query=(localFile&&new URLSearchParams(location.hash.slice(1)).get('date'))||new URLSearchParams(location.search).get('date');
@@ -62,7 +67,29 @@ function data(d){
 function visibility(m){return m<1000?Math.round(m)+' 米':(m/1000).toFixed(1)+' 公里'}
 const lowCloudRisk=f=>f?.method===solarMethod&&Math.min(f.EC.low,f.ICON.low)>=70;
 const leadLabel=f=>f.referenceRun?'前一日 08 时起报':'较早起报 · 趋势参考';
-const solarAttempts=new Map();
+const solarAttempts=new Map(),profileAttempts=new Set();
+function fillMissingProfile(f){
+  if(!professional||!f?.diagnostics||!solarDates(Date.now()).includes(f.date))return;
+  const columns=f.diagnostics.vertical;
+  if(['EC','ICON'].every(n=>Number.isFinite(columns?.[n]?.peak)))return;
+  const key=f.date+'/'+f.runUTC;
+  if(profileAttempts.has(key))return;
+  profileAttempts.add(key);
+  const copy={...f,diagnostics:{...f.diagnostics}};
+  addCloudProfiles({[siteId]:{[f.date]:copy}}).then(()=>{
+    const current=forecast?.solarForecasts?.[f.date];
+    if(current?.runUTC!==f.runUTC||current.time!==f.time||!copy.diagnostics.vertical)return;
+    for(const n of ['EC','ICON']){
+      const profile=copy.diagnostics.vertical[n];
+      if(Number.isFinite(profile?.peak)){
+        current.diagnostics.vertical??={};
+        current.diagnostics.vertical[n]=profile;
+      }
+    }
+    rememberSnapshot(forecast);
+    if(date===f.date)render();
+  }).catch(()=>{/* The two-dimensional forecast remains available. */});
+}
 async function refreshSolar(){
   const now=Date.now(),target=date;
   if(!forecast||age()>usableFor||!solarDates(now).includes(target))return;
@@ -223,6 +250,16 @@ function render(){
   sky=getSky(date);
   searchAfter(date);
   $('#chosen').textContent=showDate(date);
+  const switcher=$('#modeSwitch');
+  switcher.textContent=professional?'返回普通模式':'专业模式';
+  switcher.href=localFile?pageQuery(siteId,null,!professional)+'#date='+date:pageQuery(siteId,date,!professional);
+  $('#proPanel').hidden=!professional;
+  if(professional){
+    const content=$('#proContent');
+    const html=(!forecast&&!error)?'<p class="pro-note">正在读取所选机位的预报…</p>':proPanel(data(date)?.solar,siteId,date);
+    if(content.savedHTML!==html){content.innerHTML=html;content.savedHTML=html}
+    fillMissingProfile(data(date)?.solar);
+  }
   for(const link of document.querySelectorAll('[data-site]')){
     const id=link.dataset.site;
     link.href=localFile?pageQuery(id)+'#date='+date:pageQuery(id,date);
