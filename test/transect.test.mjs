@@ -41,6 +41,27 @@ test('A hypothetical raised line tests intervening cloud, even with clear weathe
 test('Missing weather preserves terrain and light geometry while all ray samples are marked unknown',()=>{
   const html=sectionResult(null,'feilaisi',{model:'EC',choice:'auto'},null);
   assert.match(html,/机位云顶待定/);assert.match(html,/机位低云的上界未解析/);
-  assert.match(html,/仅示几何路径/);assert.equal((html.match(/ray-dot ray-unknown/g)||[]).length,8);
+  assert.match(html,/仅示几何路径/);assert.equal((html.match(/ray-dot ray-unknown/g)||[]).length,7);
+  assert.equal((html.match(/<svg /g)||[]).length,1);
+  for(const layer of ['峰顶','sun-line','ground-line','merged-section','cloud-probe'])assert.ok(html.includes(layer));
   assert.doesNotMatch(html,/class="raised-line"|class="edge-top"|NaN/);
+});
+
+test('Sunward and sightline clouds share only the summit and unknown vertical layers remain blank',async()=>{
+  const {cloudStations,fieldCover,cloudPixels,levelCover}=await import('../public/cloud-field.mjs');
+  const column=c=>[[4000,c],[6000,c],[8000,c]];
+  const v={section:[column(10),column(80),column(80),column(80),column(40)],
+    rayProfiles:[column(0),column(100),[],column(20),column(20),column(20),column(20)]};
+  const s=cloudStations(v,.45);
+  assert.equal(s.length,12);
+  assert.equal(fieldCover(s,.45,6740),40);
+  assert.equal(fieldCover(s,.225,6740),80);
+  assert.equal(fieldCover(s,(s[5].t+s[6].t)/2,6740).toFixed(1),'50.0');
+  assert.equal(fieldCover(s,(s[6].t+s[7].t)/2,6740),null);
+  assert.equal(levelCover([[4000,80],[null,null],[7000,10]],5000),null);
+  assert.equal(levelCover([[4000,80],[8000,10]],5000),null);
+  const pixels=cloudPixels(s,101,34),offset=(x,y)=>(y*101+x)*4;
+  assert.equal(pixels[offset(0,4)+3],0);
+  assert.equal(pixels[offset(0,24)+3],255);
+  assert.ok(pixels[offset(22,24)]>pixels[offset(0,24)]);
 });

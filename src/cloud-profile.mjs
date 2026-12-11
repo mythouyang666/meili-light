@@ -80,7 +80,7 @@ export async function addCloudProfiles(products,getJson=readRun){
         const profiles=locations.get(f).map(k=>rows.has(k)?column(rows.get(k),model,f.time):[]);
         const section=profiles.slice(0,sectionFractions.length),ray=profiles.slice(sectionFractions.length);
         const [deck,,mid,,peak]=section;
-        columns[name]={section,deck:deck.filter(([h])=>h===null||h>=ground),
+        columns[name]={section,rayProfiles:ray,deck:deck.filter(([h])=>h===null||h>=ground),
           peak:sampleHeight(peak,summit.height),middle:sampleHeight(mid,(ground+summit.height)/2),
           ray:ray.map((p,i)=>sampleHeight(p,rayHeight(rayKm[i])))};
       }
