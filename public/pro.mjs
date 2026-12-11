@@ -1,5 +1,6 @@
 import {rayKm,rayHeight} from '../src/cloud-profile.mjs';
 import terrain from './horizon.mjs';
+import {summit} from './viewpoints.mjs';
 import {clock,localDate} from './sky.mjs';
 
 const names=['EC','ICON'];
@@ -61,7 +62,9 @@ export function assessSunlight(f,siteId){
   const midClear=jointlyClear(va?.middle,vb?.middle);
   const bandsAgree=tops.every(Boolean)&&Math.max(...tops.map(t=>t[0]))<=Math.min(...tops.map(t=>t[1]));
   const dry=[a.rain,b.rain].every(v=>Number.isFinite(v)&&v<.2);
-  const positive=dry&&local&&!near&&jointlyClear(a.nearPeak,b.nearPeak)&&peakClear&&midClear&&rayClear&&!high.length;
+  const tallLocalCloud=tops.some(t=>t&&t[1]>=summit.height)||names.some(n=>
+    d.vertical?.[n]?.deck?.some(row=>Array.isArray(row)&&Number.isFinite(row[0])&&Math.abs(row[0]-summit.height)<700&&valid(row[1])&&row[1]>=65));
+  const positive=!tallLocalCloud&&dry&&local&&!near&&jointlyClear(a.nearPeak,b.nearPeak)&&peakClear&&midClear&&rayClear&&!high.length;
   if(!causes.length&&f.visibilityM<1000)causes.push('EC 预计机位能见度不足 1 公里');
   const disagreement=['deck','nearPeak','peakMid'].some(k=>condition(a[k],b[k])==='模式分歧')||
     condition(va?.peak,vb?.peak)==='模式分歧'||condition(va?.middle,vb?.middle)==='模式分歧'||
@@ -74,6 +77,9 @@ export function assessSunlight(f,siteId){
   }else if(mid){
     headline='越过机位低云后，山前仍可能有云幕';
     explanation='两模式在机位至主峰的视线中段均报较多云量。仅越过机位附近的云层，仍可能看不清主峰。';
+  }else if(local&&tallLocalCloud){
+    headline='机位上空云层可能延伸至峰顶高度';
+    explanation='至少一套机位剖面提示厚云或高处仍有云层。即使越过较低的一层，向主峰的视线是否通畅仍不确定。';
   }else if(positive){
     headline=bandsAgree?'若视点已在局地云层上方，有机会见到金山':'局地低云可能是主要遮挡，云上有条件可见';
     explanation='两模式均提示机位低云偏多，靠山一侧、视线中点、峰顶高度及所查光线高度的云量偏少。'+(bandsAgree?'两套垂直剖面也显示低层云量向上减小。':'机位云层上界仍缺乏一致判断。');

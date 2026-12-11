@@ -45,3 +45,8 @@ test('Optional profile service failure keeps the ground forecast and missing clo
   assert.equal(f.pct,38);assert.equal(f.diagnostics.vertical.EC.peak,null);
   assert.ok(f.diagnostics.vertical.ICON.ray.every(v=>v===null));
 });
+
+test('Tall or stacked clouds over the deck prevent an optimistic above-cloud conclusion',()=>{
+  const f=sample();f.diagnostics.vertical.EC.deck.push([6900,92]);
+  assert.match(verdict(f).headline,/延伸至峰顶高度/);
+});
