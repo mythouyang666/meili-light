@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - run: npm ci
+      - run: npm run build
       - run: node --test test/*.test.mjs
       - run: node scripts/update.mjs
       - uses: actions/upload-pages-artifact@v3

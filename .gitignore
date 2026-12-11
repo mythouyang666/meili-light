@@ -1,3 +1,7 @@
 public/forecast.json
 .DS_Store
 node_modules/
+public/forecast.local.js
+public/app.bundle.js
+research/solar/runs/
+__pycache__/

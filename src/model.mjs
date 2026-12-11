@@ -81,11 +81,14 @@ function forecastWindow(kind,windows,inputs) {
   const best=pool.reduce((a,b)=>rank(a)>=rank(b)?a:b);
   return {...best,series:samples.map(s=>[s.time,s.pct,s.EC?.pct??null,s.GFS?.pct??null])};
 }
+export function forecastForNight(sky,inputs){
+  return Object.fromEntries(['solar','lunarGold','silver'].map(kind=>[kind,forecastWindow(kind,sky[kind],inputs)]));
+}
 export function predict(inputs,now=Date.now()){
   const days={};
   for(let n=0;n<35;n++){
     const date=localDate(now+n*day),sky=skyFor(date);
-    days[date]=Object.fromEntries(['solar','lunarGold','silver'].map(k=>[k,forecastWindow(k,sky[k],inputs)]));
+    days[date]=forecastForNight(sky,inputs);
   }
   return {generated:new Date(now).toISOString(),models:Object.keys(inputs),lunarGoldSunLimit,silverSunLimit,days};
 }

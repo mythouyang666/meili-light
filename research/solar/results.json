@@ -1,0 +1,452 @@
+{
+  "features": [
+    "mid",
+    "high",
+    "low",
+    "fog",
+    "rain",
+    "inertia",
+    "trend"
+  ],
+  "ridge": 0.05,
+  "link": "linear",
+  "intercept": 111.52564423506952,
+  "coefficients": [
+    -12.861442927465381,
+    -8.202775043094453,
+    -20.424084288076124,
+    -10.168686434963725,
+    -87.83372194583075,
+    0.0,
+    -32.26611319088248
+  ],
+  "scores": {
+    "candidate": {
+      "n": 19,
+      "mae_pp": 8.32,
+      "rmse_pp": 14.0,
+      "high_agreement": 1.0,
+      "high_matches": 19,
+      "ref_high": 13,
+      "false_high": 0,
+      "missed_high": 0
+    },
+    "static": {
+      "n": 19,
+      "mae_pp": 10.59,
+      "rmse_pp": 16.7,
+      "high_agreement": 0.947,
+      "high_matches": 18,
+      "ref_high": 13,
+      "false_high": 0,
+      "missed_high": 1
+    },
+    "training_median": {
+      "n": 19,
+      "mae_pp": 24.16,
+      "rmse_pp": 33.24,
+      "high_agreement": 0.684,
+      "high_matches": 13,
+      "ref_high": 13,
+      "false_high": 6,
+      "missed_high": 0
+    },
+    "previous_blogger": {
+      "n": 19,
+      "mae_pp": 18.21,
+      "rmse_pp": 27.7,
+      "high_agreement": 0.789,
+      "high_matches": 15,
+      "ref_high": 13,
+      "false_high": 2,
+      "missed_high": 2
+    },
+    "candidate_train": {
+      "n": 26,
+      "mae_pp": 5.65,
+      "rmse_pp": 7.59,
+      "high_agreement": 0.885,
+      "high_matches": 23,
+      "ref_high": 20,
+      "false_high": 0,
+      "missed_high": 3
+    }
+  },
+  "secondary": {
+    "author_review": {
+      "n": 14,
+      "observed": 11,
+      "candidate_brier": 0.1069,
+      "blogger_brier": 0.0648
+    },
+    "independent": {
+      "n": 2,
+      "observed": 2,
+      "candidate_brier": 0.0121,
+      "blogger_brier": 0.0111
+    }
+  },
+  "release": true,
+  "dates": [
+    {
+      "date": "2026-10-27",
+      "group": "train",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6adf20010000000018019454"
+    },
+    {
+      "date": "2026-10-28",
+      "group": "train",
+      "reference": 97.0,
+      "candidate": 95.0,
+      "static": 96.29,
+      "note_id": "6ae0790d0000000035023f0c"
+    },
+    {
+      "date": "2026-10-29",
+      "group": "train",
+      "reference": 90.0,
+      "candidate": 96.0,
+      "static": 96.3,
+      "note_id": "6ae1e25800000000280280e3"
+    },
+    {
+      "date": "2026-10-30",
+      "group": "train",
+      "reference": 90.0,
+      "candidate": 89.0,
+      "static": 82.36,
+      "note_id": "6ae31529000000002b00e3ff"
+    },
+    {
+      "date": "2026-11-01",
+      "group": "train",
+      "reference": 38.0,
+      "candidate": 48.0,
+      "static": 47.17,
+      "note_id": "6ae59444000000002501a419"
+    },
+    {
+      "date": "2026-11-02",
+      "group": "train",
+      "reference": 73.0,
+      "candidate": 69.0,
+      "static": 66.51,
+      "note_id": "6ae73b7e000000001202cb7a"
+    },
+    {
+      "date": "2026-11-03",
+      "group": "train",
+      "reference": 52.0,
+      "candidate": 54.0,
+      "static": 62.45,
+      "note_id": "6ae882ce000000002d003aff"
+    },
+    {
+      "date": "2026-11-04",
+      "group": "train",
+      "reference": 73.0,
+      "candidate": 69.0,
+      "static": 66.09,
+      "note_id": "6ae92d12000000001500a456"
+    },
+    {
+      "date": "2026-11-05",
+      "group": "train",
+      "reference": 92.0,
+      "candidate": 83.0,
+      "static": 83.33,
+      "note_id": "6aeb4257000000000f01e1a3"
+    },
+    {
+      "date": "2026-11-06",
+      "group": "train",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 96.13,
+      "note_id": "6aec653d0000000015009522"
+    },
+    {
+      "date": "2026-11-07",
+      "group": "train",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 97.85,
+      "note_id": "6aedc0c7000000002a02c9ed"
+    },
+    {
+      "date": "2026-11-08",
+      "group": "train",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 97.84,
+      "note_id": "6aeefdc70000000014029181"
+    },
+    {
+      "date": "2026-11-09",
+      "group": "train",
+      "reference": 86.0,
+      "candidate": 87.0,
+      "static": 74.67,
+      "note_id": "6af06b1000000000060332e7"
+    },
+    {
+      "date": "2026-11-10",
+      "group": "train",
+      "reference": 63.0,
+      "candidate": 51.0,
+      "static": 46.76,
+      "note_id": "6af1a70a00000000310369b0"
+    },
+    {
+      "date": "2026-11-11",
+      "group": "train",
+      "reference": 57.0,
+      "candidate": 51.0,
+      "static": 34.89,
+      "note_id": "6af26f2f000000001b01dc7c"
+    },
+    {
+      "date": "2026-11-12",
+      "group": "train",
+      "reference": 73.0,
+      "candidate": 61.0,
+      "static": 36.97,
+      "note_id": "6af3aa0f000000002b000831"
+    },
+    {
+      "date": "2026-11-13",
+      "group": "train",
+      "reference": 76.0,
+      "candidate": 75.0,
+      "static": 72.76,
+      "note_id": "6af58663000000002b0077cf"
+    },
+    {
+      "date": "2026-11-14",
+      "group": "train",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 97.96,
+      "note_id": "6af652470000000009023aa1"
+    },
+    {
+      "date": "2026-11-15",
+      "group": "train",
+      "reference": 93.0,
+      "candidate": 92.0,
+      "static": 93.63,
+      "note_id": "6af853bf000000002b00487d"
+    },
+    {
+      "date": "2026-11-16",
+      "group": "train",
+      "reference": 22.0,
+      "candidate": 28.0,
+      "static": 52.8,
+      "note_id": "6af9960d000000002b0361a7"
+    },
+    {
+      "date": "2026-11-17",
+      "group": "train",
+      "reference": 35.0,
+      "candidate": 56.0,
+      "static": 57.92,
+      "note_id": "6afb00d0000000002a01d8d7"
+    },
+    {
+      "date": "2026-11-18",
+      "group": "train",
+      "reference": 73.0,
+      "candidate": 75.0,
+      "static": 69.24,
+      "note_id": "6afc4ea8000000002b005af5"
+    },
+    {
+      "date": "2026-11-19",
+      "group": "train",
+      "reference": 86.0,
+      "candidate": 90.0,
+      "static": 88.15,
+      "note_id": "6afd3680000000002b034cf0"
+    },
+    {
+      "date": "2026-11-20",
+      "group": "train",
+      "reference": 98.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6afeda9d000000001c031d8c"
+    },
+    {
+      "date": "2026-11-21",
+      "group": "train",
+      "reference": 70.0,
+      "candidate": 88.0,
+      "static": 77.51,
+      "note_id": "6aff8c4c000000001c031ab6"
+    },
+    {
+      "date": "2026-11-22",
+      "group": "train",
+      "reference": 93.0,
+      "candidate": 95.0,
+      "static": 97.98,
+      "note_id": "6b01411d000000002b039460"
+    },
+    {
+      "date": "2026-11-23",
+      "group": "test",
+      "reference": 37.0,
+      "candidate": 60.0,
+      "static": 66.09,
+      "note_id": "6b025970000000000902286c"
+    },
+    {
+      "date": "2026-11-24",
+      "group": "test",
+      "reference": 10.0,
+      "candidate": 59.0,
+      "static": 50.72,
+      "note_id": "6b03ed7e000000002b036c12"
+    },
+    {
+      "date": "2026-11-25",
+      "group": "test",
+      "reference": 86.0,
+      "candidate": 85.0,
+      "static": 84.29,
+      "note_id": "6b04ce90000000001c031c91"
+    },
+    {
+      "date": "2026-11-26",
+      "group": "test",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b061ec4000000002b034472"
+    },
+    {
+      "date": "2026-11-27",
+      "group": "test",
+      "reference": 98.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b076f14000000002601014b"
+    },
+    {
+      "date": "2026-11-28",
+      "group": "test",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b08c33500000000090221b0"
+    },
+    {
+      "date": "2026-11-29",
+      "group": "test",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b0a28db000000002501393f"
+    },
+    {
+      "date": "2026-11-30",
+      "group": "test",
+      "reference": 99.0,
+      "candidate": 93.0,
+      "static": 93.25,
+      "note_id": "6b0b6cc0000000002500a4c9"
+    },
+    {
+      "date": "2026-12-01",
+      "group": "test",
+      "reference": 97.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b0ceff4000000002b004804"
+    },
+    {
+      "date": "2026-12-02",
+      "group": "test",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b0e1602000000002c038c51"
+    },
+    {
+      "date": "2026-12-03",
+      "group": "test",
+      "reference": 99.0,
+      "candidate": 95.0,
+      "static": 98.0,
+      "note_id": "6b0f6b22000000003200f883"
+    },
+    {
+      "date": "2026-12-04",
+      "group": "test",
+      "reference": 95.0,
+      "candidate": 88.0,
+      "static": 82.47,
+      "note_id": "6b10b302000000000902ca1b"
+    },
+    {
+      "date": "2026-12-05",
+      "group": "test",
+      "reference": 95.0,
+      "candidate": 96.0,
+      "static": 92.29,
+      "note_id": "6b129637000000000901addf"
+    },
+    {
+      "date": "2026-12-06",
+      "group": "test",
+      "reference": 73.0,
+      "candidate": 74.0,
+      "static": 71.33,
+      "note_id": "6b141207000000000f032c4a"
+    },
+    {
+      "date": "2026-12-07",
+      "group": "test",
+      "reference": 42.0,
+      "candidate": 44.0,
+      "static": 51.73,
+      "note_id": "6b14b6320000000009015d7b"
+    },
+    {
+      "date": "2026-12-08",
+      "group": "test",
+      "reference": 7.0,
+      "candidate": 1.0,
+      "static": 44.33,
+      "note_id": "6b1658b2000000000d030c10"
+    },
+    {
+      "date": "2026-12-09",
+      "group": "test",
+      "reference": 40.0,
+      "candidate": 61.0,
+      "static": 63.53,
+      "note_id": "6b17f6bd0000000009018c22"
+    },
+    {
+      "date": "2026-12-10",
+      "group": "test",
+      "reference": 56.0,
+      "candidate": 63.0,
+      "static": 64.89,
+      "note_id": "6b19668f0000000009018849"
+    },
+    {
+      "date": "2026-12-11",
+      "group": "test",
+      "reference": 83.0,
+      "candidate": 74.0,
+      "static": 61.46,
+      "note_id": "6b1abc9c000000000901e4bf"
+    }
+  ]
+}

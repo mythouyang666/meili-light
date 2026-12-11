@@ -1,0 +1,11 @@
+{
+  "name": "meili-light",
+  "private": true,
+  "scripts": {
+    "build": "esbuild public/app.mjs --bundle --platform=browser --format=iife --target=es2020 --outfile=public/app.bundle.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0"
+  }
+}

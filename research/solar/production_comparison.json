@@ -1,0 +1,12 @@
+{
+  "source": "https://mythouyang666.github.io/meili-light/forecast.json",
+  "retrieved_day": "2026-12-11",
+  "generated": "2026-12-10T09:43:56.490Z",
+  "target": "2026-12-11",
+  "solar_time": 1796948985150,
+  "old_probability": 44,
+  "EC": 84,
+  "GFS": 3,
+  "blogger_note": "6b1abc9c000000000901e4bf",
+  "blogger_probability": 83
+}
