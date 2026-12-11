@@ -2,16 +2,20 @@
 // observation deck to the summit, then from the summit toward the rising Sun.
 import {rayKm,sectionFractions} from '../src/cloud-profile.mjs';
 
+// Ordered by lightness as well as hue. 35% and 65% match the diagnostic thresholds.
 export const cloudScale=[
-  [0,[17,37,58]],[15,[24,56,86]],[35,[40,100,136]],[55,[79,151,178]],
-  [75,[158,203,213]],[90,[215,232,234]],[100,[251,251,244]]
+  {min:0, max:0,   color:'#101b2b', ink:'#ffffff'},
+  {min:1, max:15,  color:'#49316e', ink:'#ffffff'},
+  {min:16,max:35,  color:'#365da8', ink:'#ffffff'},
+  {min:36,max:49,  color:'#117fa9', ink:'#000000'},
+  {min:50,max:64,  color:'#24a698', ink:'#07191e'},
+  {min:65,max:79,  color:'#9dcc60', ink:'#101b20'},
+  {min:80,max:89,  color:'#efdf76', ink:'#101b20'},
+  {min:90,max:100, color:'#fff9eb', ink:'#101b20'}
 ];
-const colors=Array.from({length:101},(_,c)=>{
-  let i=1;
-  while(cloudScale[i][0]<c)i++;
-  const [lo,a]=cloudScale[i-1],[hi,b]=cloudScale[i];
-  return a.map((v,j)=>Math.round(v+(b[j]-v)*(c-lo)/(hi-lo)));
-});
+const byPercent=Array.from({length:101},(_,c)=>cloudScale.find(b=>b.max>=c));
+export const coverBand=c=>Number.isFinite(c)&&c>=0&&c<=100?byPercent[Math.round(c)]:null;
+const colors=byPercent.map(b=>[1,3,5].map(i=>parseInt(b.color.slice(i,i+2),16)));
 const valid=row=>Array.isArray(row)&&Number.isFinite(row[0])&&Number.isFinite(row[1])&&row[1]>=0&&row[1]<=100;
 export function levelCover(p,z){
   if(!p)return null;
@@ -54,9 +58,10 @@ export function cloudPixels(stations,width,height){
     const [i,w]=bracket(stations,x/(width-1));
     let prev=null;
     for(let j=0;j<height;j++){
-      const c=mix(columns[i-1][j],columns[i][j],w);
+      const raw=mix(columns[i-1][j],columns[i][j],w);
+      const c=raw===null?null:Math.round(raw);
       if(c!==null){
-        let color=colors[Math.round(c)];
+        let color=colors[c];
         // Scan down from the sky. Mark only boundaries bracketed by valid air.
         if(prev!==null&&prev<65&&c>=65)color=[184,157,255];
         if(prev!==null&&prev>=65&&c<65&&x%9<6)color=[76,231,192];

@@ -2,7 +2,7 @@ import {rayHeight,rayKm,sampleHeight,sectionFractions} from '../src/cloud-profil
 import {viewpoints,summit} from './viewpoints.mjs';
 import terrain from './section-terrain.mjs';
 
-import {cloudStations,cloudBitmap,cloudScale,fieldCover,floor,ceiling} from './cloud-field.mjs';
+import {cloudStations,cloudBitmap,cloudScale,coverBand,fieldCover,floor,ceiling} from './cloud-field.mjs';
 
 const dense=65, sparse=35;
 const round=n=>Number(n.toFixed(2));
@@ -86,8 +86,8 @@ function mergedPlot(f,id,model,start,compact){
     return '<path class="sun-arrow" transform="translate('+round(xx)+' '+round(yy)+') rotate('+round(rotation)+')" d="M5 0L-4 -3.4L-2 0L-4 3.4Z"/>';
   }
   const sunMarks=rayKm.map((km,i)=>{
-    const c=v?.ray?.[i],h=rayHeight(km);
-    return '<circle class="ray-dot '+(Number.isFinite(c)?'ray-'+cloudClass(c):'ray-unknown')+'" cx="'+round(xSun(km))+'" cy="'+round(y(h))+'" r="'+(compact?2.8:3.6)+'"><title>距主峰 '+km+' km，海拔 '+metres(h)+'，光线高度云量 '+(Number.isFinite(c)?c+'%':'缺测')+'</title></circle>';
+    const c=v?.ray?.[i],h=rayHeight(km),band=coverBand(c);
+    return '<circle class="ray-dot '+(band?'ray-known':'ray-unknown')+'"'+(band?' fill="'+band.color+'"':'')+' cx="'+round(xSun(km))+'" cy="'+round(y(h))+'" r="'+(compact?3.3:4)+'"><title>距主峰 '+km+' km，海拔 '+metres(h)+'，光线高度云量 '+(band?c+'%':'缺测')+'</title></circle>';
   }).join('');
   const eye=Number.isFinite(start)?start:z[0]+2;
   const front=sectionFractions.slice(1,-1).map((t,i)=>{
@@ -202,7 +202,8 @@ function reportColumns(profiles,id,eye){
   });
   return '<details><summary>沿线云底、云顶与抬高视线的云量</summary><div class="pro-scroll"><table aria-label="沿线估计云层边界"><thead><tr><th>距机位</th><th>云底海拔</th><th>云顶海拔</th><th>视线云量</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><p class="pro-note">边界海拔取整到百米。多层云可有多个边界。模式未同时解析边界两侧时标为“未解析”。</p></details>';
 }
-const scaleStops=cloudScale.map(([pct,rgb])=>'rgb('+rgb.join(',')+') '+pct+'%').join(',');
+const scaleKey='<div class="scale-key" aria-label="预报云量分档色标"><div class="scale-heading"><b>预报云量</b><span class="section-legend">'+key('gap','缺资料')+'</span></div>'+
+  '<div class="scale-bands">'+cloudScale.map(b=>'<span style="background:'+b.color+';color:'+b.ink+'">'+(b.min===b.max?'0%':b.min+'–'+b.max+'%')+'</span>').join('')+'</div></div>';
 function lightReading(v){
   const sampled=rayKm.map((km,i)=>({km,c:v?.ray?.[i]})).filter(p=>Number.isFinite(p.c));
   if(!sampled.length)return '日出光路缺少分层云量。';
@@ -214,11 +215,10 @@ export function sectionResult(f,id,{model='EC',choice='auto',compact=false}={},t
   const result=sectionScenario(f,id,model,choice,top);
   const origin=Number.isFinite(result.start)?(choice==='auto'?'机位低云上方参考视点':'假设视点')+' · 海拔 '+metres(result.start):'机位云顶待定';
   return '<div class="section-legend">'+key('ground','地面视线')+key('raised','抬高后视线')+key('sun','日出光路')+key('base','估计云底')+key('top','估计云顶')+'</div>'+
-    '<div class="scale-key"><span>云量</span><div><i style="background:linear-gradient(to right,'+scaleStops+')"></i><div class="scale-ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>'+
-    '<span class="section-legend">'+key('gap','缺资料')+'</span></div>'+
+    scaleKey+
     mergedPlot(f,id,model,result.start,compact)+
     '<p class="cloud-probe" role="status">点图查看该位置的距离、海拔和云量。</p>'+
-    '<p class="section-caption">两条路径在卡瓦格博峰会合。左侧沿观景方向，右侧沿日出方向，横向距离分别标度。颜色越浅，预报云量越多。</p>'+
+    '<p class="section-caption">左侧沿观景方向，右侧沿日出方向，横向距离分别标度。绿色起表示云量达到 65%，米白色表示达到 90%。</p>'+
     '<p class="section-reading" role="status"><strong>'+origin+'</strong>　'+result.text+'</p>'+
     '<p class="light-reading"><strong>阳光经过的云层</strong>　'+lightReading(v)+'</p>'+
     reportColumns(profiles,id,result.start);

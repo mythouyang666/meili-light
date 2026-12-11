@@ -65,3 +65,26 @@ test('Sunward and sightline clouds share only the summit and unknown vertical la
   assert.equal(pixels[offset(0,24)+3],255);
   assert.ok(pixels[offset(22,24)]>pixels[offset(0,24)]);
 });
+
+test('The legend, cloud field and sunlight markers use the same distinct percentage bands',async()=>{
+  const {cloudScale,coverBand,cloudStations,cloudPixels}=await import('../public/cloud-field.mjs');
+  assert.equal(coverBand(null),null);
+  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const luminance=hex=>rgb(hex).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+  let previousLightness=-10;
+  for(const band of cloudScale){
+    for(let c=band.min;c<=band.max;c++)assert.equal(coverBand(c),band);
+    const p=[[5000,band.max],[7000,band.max]],section=Array(5).fill(p),rayProfiles=Array(7).fill(p);
+    const v={section,rayProfiles,ray:Array(7).fill(band.max)};
+    const px=cloudPixels(cloudStations(v,.45),3,34),pos=4*(24*3+1);
+    assert.deepEqual([...px.slice(pos,pos+4)],[...rgb(band.color),255]);
+    const html=sectionResult({diagnostics:{vertical:{EC:v}}},'feilaisi');
+    assert.ok(html.includes('background:'+band.color+';color:'+band.ink));
+    assert.ok(html.includes('class="ray-dot ray-known" fill="'+band.color+'"'));
+    const y=luminance(band.color),ink=luminance(band.ink),lightness=116*Math.cbrt(y)-16;
+    assert.ok(lightness-previousLightness>=9);
+    assert.ok((Math.max(y,ink)+.05)/(Math.min(y,ink)+.05)>=4.5);
+    previousLightness=lightness;
+  }
+});
