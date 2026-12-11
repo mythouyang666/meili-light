@@ -24,6 +24,10 @@ nav{height:72px;border-bottom:1px solid #edf5ff30}
 .location{color:#ffdfae;font-weight:500;gap:6px;letter-spacing:.09em;font-size:14px}
 h1{font-size:clamp(39px,3.7vw,61px);font-family:var(--serif);font-weight:650;line-height:1.37;letter-spacing:.065em;margin:9px 0 13px;color:#fffaf3}
 .view{gap:13px;color:#e0e6ec;font-size:14px;letter-spacing:.03em}
+.view b{font-weight:inherit}
+.site-picker{display:inline-flex;margin-left:8px;gap:2px;padding:2px;border:1px solid #b0c1d87a;border-radius:9px;background:#101c2bd9;text-shadow:none}
+.site-picker a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 15px;border-radius:6px;color:#dfe8f3;text-decoration:none;letter-spacing:.03em}
+.site-picker a[aria-current]{background:#ffcf91;color:#2a2018;font-weight:650}
 .view span{width:3px;height:3px;background:#d3dce5;border-radius:100%}
 main.wrap{margin-top:-22px;position:relative}
 .dateGroup{gap:13px}

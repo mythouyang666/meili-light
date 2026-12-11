@@ -5,3 +5,5 @@ public/forecast.local.js
 public/app.bundle.js
 research/solar/runs/
 __pycache__/
+public/forecast-wunongding.json
+public/forecast-wunongding.local.js

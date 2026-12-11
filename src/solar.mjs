@@ -1,5 +1,6 @@
-// Inference for the fixed Feilaisi viewpoint. The frozen coefficients and held-out audit
+// The reference calibration is from Feilaisi. Each deck supplies its own sightline. The frozen coefficients and held-out audit
 // are in research/solar. The node parity check compares this implementation to every run.
+import {viewpoints,defaultSite,summit} from '../public/viewpoints.mjs';
 import calibration from '../research/solar/calibration.json' with {type:'json'};
 import {skyFor,peak,lightDirection,hour,day,localDate,shift} from '../public/sky.mjs';
 const EC='ecmwf_ifs', ICON='icon_global';
@@ -7,20 +8,24 @@ const fields=['cloud_cover_low','cloud_cover_mid','cloud_cover_high','visibility
 const radians=Math.PI/180, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 export const solarMethod='feilaisi-ec-icon-v2';
-export function solarGeometry(date){
-  const sky=skyFor(date);
+export function solarGeometry(date,siteId=defaultSite){
+  const sky=skyFor(date,siteId);
   const t=globalThis.Astronomy.SearchAltitude('Sun',peak,1,new Date(sky.dawn),.5,.25).date.getTime();
-  return {date,centre:t,az:lightDirection('solar',t).az,lit:sky.solar.some(([a,b])=>a<=t&&t<b)};
+  return {date,siteId,centre:t,az:lightDirection('solar',t).az,lit:sky.solar.some(([a,b])=>a<=t&&t<b)};
 }
 function point(name,bearing,distance){
-  const a=28.438631*radians, b=98.684911*radians, c=bearing*radians,d=distance/6371;
+  const a=summit.lat*radians, b=summit.lon*radians, c=bearing*radians,d=distance/6371;
   const lat=Math.asin(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(c));
   const lon=b+Math.atan2(Math.sin(c)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(lat));
   return {name,lat:+(lat/radians).toFixed(4),lon:+(lon/radians).toFixed(4)};
 }
-export function solarLayout(az){
-  const rows=[{name:'peak',lat:28.438631,lon:98.684911},{name:'deck',lat:28.4412,lon:98.87618}];
-  for(const d of [5,10,15,20])for(const delta of [-24,0,24])rows.push(point('near'+d+'_'+delta,89+delta,d));
+export function solarLayout(az,siteId=defaultSite){
+  const deck=viewpoints[siteId];
+  const rows=[{name:'peak',lat:summit.lat,lon:summit.lon},{name:'deck',lat:deck.lat,lon:deck.lon}];
+  // Keep the original 20 km quadrature used for the Feilaisi calibration.
+  const length=siteId===defaultSite?20:deck.distanceKm;
+  const bearing=siteId===defaultSite?89:deck.fromPeak;
+  for(const d of [5,10,15,20])for(const delta of [-24,0,24])rows.push(point('near'+d+'_'+delta,bearing+delta,d*length/20));
   for(const angle of [0,180,270])rows.push(point('ring'+angle,angle,18));
   for(const d of [45,95,146,210,275,330,382])rows.push(point('path'+d,az,d));
   return rows;
@@ -87,7 +92,9 @@ export function inferSolar(sky,run,samples){
   const vis=need(value('deck','visibility',EC));
   const nearVis=near.map(n=>value(n,'visibility',EC)).filter(Number.isFinite);
   if(!nearVis.length)throw Error('缺少近场能见度');
-  x.splice(3,0,.7*clamp(1-vis/18700)+.3*clamp(nearVis.filter(n=>n<5000).length/nearVis.length/.4));
+  const siteId=sky.siteId??defaultSite;
+  const sightlineM=siteId===defaultSite?18700:viewpoints[siteId].distanceKm*1000;
+  x.splice(3,0,.7*clamp(1-vis/sightlineM)+.3*clamp(nearVis.filter(n=>n<5000).length/nearVis.length/.4));
   let score=x.reduce((sum,v,i)=>sum+v*calibration.coefficients[i],calibration.intercept);
   if(calibration.link==='logit')score=100/(1+Math.exp(-clamp(score,-40,40)));
   // A clear incoming ray can illuminate a peak that is hidden from the camera.
@@ -101,7 +108,7 @@ export function inferSolar(sky,run,samples){
   const unadjusted=Math.round(clamp(score,1,99));
   score=clamp(score,1,99)*(1-.75*blocked);
   const diagnostic=m=>({low:m.low,mid:m.mid,high:m.high});
-  return {method:solarMethod,date:sky.date,runUTC:run,time:sky.centre,pct:Math.round(clamp(score,1,99)),az:Math.round(sky.az),
+  return {method:solarMethod,siteId,date:sky.date,runUTC:run,time:sky.centre,pct:Math.round(clamp(score,1,99)),az:Math.round(sky.az),
     visibilityM:Math.round(vis),sightlinePenalty:unadjusted-Math.round(clamp(score,1,99)),referenceRun:run===shift(sky.date,-1)+'T00:00',EC:diagnostic(ec),ICON:diagnostic(icon)};
 }
 // Use a completed 00/12 UTC run. For a given morning, never select a later run than the one validated.
@@ -110,18 +117,19 @@ export function solarRun(date,now=Date.now()){
   const latest=Math.floor((now-7*hour)/(12*hour))*12*hour;
   return new Date(Math.min(desired,latest)).toISOString().slice(0,16);
 }
-export async function requestSolar(dates,now=Date.now(),getJson=async url=>{
+async function fetchRun(url){
   const response=await fetch(url,{signal:AbortSignal.timeout(85000)});
   if(!response.ok)throw Error('EC/ICON HTTP '+response.status);
   return response.json();
-}){
-  const result={};
-  const geometry=dates.map(solarGeometry);
+}
+export async function requestSolarForSites(dates,siteIds,now=Date.now(),getJson=fetchRun){
+  const result=Object.fromEntries(siteIds.map(id=>[id,{}]));
+  const geometry=siteIds.flatMap(id=>dates.map(date=>solarGeometry(date,id)));
   async function loadRun(run,skies){
     // One request per run. The peak, deck and 15 local points are shared across dates.
     const points=[],indices=new Map(),layouts=new Map();
     for(const sky of skies){
-      const layout=solarLayout(sky.az);layouts.set(sky.date,layout);
+      const layout=solarLayout(sky.az,sky.siteId);layouts.set(sky,layout);
       for(const p of layout){const k=p.lat+','+p.lon;if(!indices.has(k)){indices.set(k,points.length);points.push(p)}}
     }
     const q=new URLSearchParams({latitude:points.map(p=>p.lat).join(','),longitude:points.map(p=>p.lon).join(','),
@@ -131,12 +139,12 @@ export async function requestSolar(dates,now=Date.now(),getJson=async url=>{
       if(!Array.isArray(data)||data.length!==points.length)throw Error('采样点缺失');
       for(const sky of skies){
         try{
-          const sample=layouts.get(sky.date).map(p=>{
+          const sample=layouts.get(sky).map(p=>{
             const row=data[indices.get(p.lat+','+p.lon)];
             if(!row?.hourly||Math.abs(row.latitude-p.lat)>.3||Math.abs(row.longitude-p.lon)>.3)throw Error('格点不匹配');
             return {name:p.name,hourly:row.hourly};
           });
-          const f=inferSolar(sky,run,sample);if(f)result[sky.date]=f;
+          const f=inferSolar(sky,run,sample);if(f)result[sky.siteId][sky.date]=f;
         }catch(e){console.warn('EC/ICON',sky.date,e.message)}
       }
     }catch(e){console.warn('EC/ICON',run,e.message)}
@@ -144,7 +152,7 @@ export async function requestSolar(dates,now=Date.now(),getJson=async url=>{
   for(let back=0;back<=2;back++){
     const groups=new Map();
     for(const sky of geometry){
-      if(!sky.lit||result[sky.date])continue;
+      if(!sky.lit||result[sky.siteId][sky.date])continue;
       const stamp=Date.parse(solarRun(sky.date,now)+'Z')-12*hour*back;
       if(sky.centre-stamp>=6.5*day)continue;
       const run=new Date(stamp).toISOString().slice(0,16);
@@ -155,5 +163,9 @@ export async function requestSolar(dates,now=Date.now(),getJson=async url=>{
     await Promise.all(Array.from(groups,([run,skies])=>loadRun(run,skies)));
   }
   return result;
+}
+export async function requestSolar(dates,now=Date.now(),getJson=fetchRun,siteId=defaultSite){
+  const bySite=await requestSolarForSites(dates,[siteId],now,getJson);
+  return bySite[siteId];
 }
 export const solarDates=now=>Array.from({length:6},(_,i)=>shift(localDate(now),i));

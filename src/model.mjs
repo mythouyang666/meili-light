@@ -1,8 +1,13 @@
+import {viewpoints,defaultSite,summit} from '../public/viewpoints.mjs';
 import { day, hour, minute, localDate, lightDirection, skyFor, lunarGoldSunLimit, silverSunLimit } from '../public/sky.mjs';
 export const models = { EC: ['ecmwf_ifs025', 51, 16], GFS: ['gfs_seamless', 31, 35] };
 // Peak, observation deck, then ~50 km up-light at azimuths 60°, 90°, 120°.
-const points = [[28.43863,98.68491],[28.4412,98.87618],[28.6625,99.128],[28.438,99.196],[28.213,99.127]];
-export function modelUrl(name) {
+const lightPoints=[[28.6625,99.128],[28.438,99.196],[28.213,99.127]];
+function ensemblePoints(siteIds){
+  return [[+summit.lat.toFixed(5),+summit.lon.toFixed(5)],...siteIds.map(id=>[viewpoints[id].lat,viewpoints[id].lon]),...lightPoints];
+}
+export function modelUrl(name,siteIds=[defaultSite]) {
+  const points=ensemblePoints(siteIds);
   const [model, , days] = models[name];
   return 'https://ensemble-api.open-meteo.com/v1/ensemble?' + new URLSearchParams({
     latitude: points.map(p=>p[0]).join(','), longitude: points.map(p=>p[1]).join(','),
@@ -10,7 +15,8 @@ export function modelUrl(name) {
     models: model, forecast_days: days, timezone: 'Asia/Shanghai', cell_selection: 'nearest',timeformat:'unixtime'
   });
 }
-export function prepare(rows,name) {
+export function prepare(rows,name,siteId=defaultSite,siteIds=[siteId]) {
+  const points=ensemblePoints(siteIds);
   if(!Array.isArray(rows) || rows.length!==points.length) throw Error('缺少采样点');
   const times=rows[0].hourly.time;
   const stations=rows.map((r,i)=>{
@@ -22,7 +28,8 @@ export function prepare(rows,name) {
       return ['cloud_cover','precipitation','relative_humidity_500hPa','relative_humidity_600hPa'].map(key=>r.hourly[key+suffix]);
     });
   });
-  return {stations, start:times[0]*1000, name};
+  if(!siteIds.includes(siteId))throw Error('缺少观景台');
+  return {stations:[stations[0],stations[1+siteIds.indexOf(siteId)],...stations.slice(1+siteIds.length)], start:times[0]*1000, name};
 }
 
 function value(series,index) {
@@ -84,11 +91,11 @@ function forecastWindow(kind,windows,inputs) {
 export function forecastForNight(sky,inputs){
   return Object.fromEntries(['solar','lunarGold','silver'].map(kind=>[kind,forecastWindow(kind,sky[kind],inputs)]));
 }
-export function predict(inputs,now=Date.now()){
+export function predict(inputs,now=Date.now(),siteId=defaultSite){
   const days={};
   for(let n=0;n<35;n++){
-    const date=localDate(now+n*day),sky=skyFor(date);
+    const date=localDate(now+n*day),sky=skyFor(date,siteId);
     days[date]=forecastForNight(sky,inputs);
   }
-  return {generated:new Date(now).toISOString(),models:Object.keys(inputs),lunarGoldSunLimit,silverSunLimit,days};
+  return {siteId,generated:new Date(now).toISOString(),models:Object.keys(inputs),lunarGoldSunLimit,silverSunLimit,days};
 }

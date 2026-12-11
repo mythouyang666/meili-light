@@ -1,3 +1,4 @@
+import {viewpoints,defaultSite} from './viewpoints.mjs';
 import {solarMethod,solarDates,solarRun,requestSolar} from '../src/solar.mjs';
 import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit,silverSunLimit,nextMoonWindows,moonSearchNights} from './sky.mjs';
 import {freshFor,usableFor,cachedSnapshot,rememberSnapshot,publishedSnapshot,liveSnapshot} from './weather.mjs';
@@ -23,6 +24,20 @@ const showDate=d=>d.split('-').map(Number).map((n,i)=>n+'年月日'[i]).join('')
 let today=localDate(), date=today, anchor=today, sky, forecast, error, expanded=false;
 const valid=d=>/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(midnight(d))&&localDate(midnight(d))===d;
 const localFile=location.protocol==='file:';
+const selected=new URLSearchParams(location.search).get('site');
+const siteId=Object.hasOwn(viewpoints,selected)?selected:defaultSite;
+const deck=viewpoints[siteId];
+const trial=siteId!==defaultSite;
+const calibrationNote=trial?'雾浓顶采用飞来寺拟合的参数，尚未用雾浓顶现场记录独立校准。':'日照金山近期参考概率对照博主次日预报拟合。';
+document.title='梅里雪山光照预报 · '+deck.name+'观景台';
+$('#bearing').textContent='向西 '+Math.round(deck.bearing)+'°';
+$('#siteMap').href='https://www.openstreetmap.org/node/'+deck.osm;
+$('#calibrationNote').textContent=calibrationNote;
+function pageQuery(id,d){
+  const params=new URLSearchParams({site:id});
+  if(d)params.set('date',d);
+  return '?'+params;
+}
 const query=(localFile&&new URLSearchParams(location.hash.slice(1)).get('date'))||new URLSearchParams(location.search).get('date');
 if(valid(query))date=query;
 if(date<today || date>=shift(today,7))anchor=date;
@@ -30,7 +45,7 @@ const skyCache=new Map();
 function getSky(d){
   if(!skyCache.has(d)){
     if(skyCache.size>=180)skyCache.delete(skyCache.keys().next().value);
-    skyCache.set(d,skyFor(d));
+    skyCache.set(d,skyFor(d,siteId));
   }
   return skyCache.get(d);
 }
@@ -54,7 +69,7 @@ async function refreshSolar(){
   const run=solarRun(target,now),f=forecast.solarForecasts?.[target];
   if(f?.runUTC===run||f&&age()<=3*hour||now-(solarAttempts.get(target+run)||0)<30*60000)return;
   solarAttempts.set(target+run,now);
-  const fresh=(await requestSolar([target],now))[target];
+  const fresh=(await requestSolar([target],now,undefined,siteId))[target];
   if(!fresh||!forecast?.days[target]||fresh.runUTC<(forecast.solarForecasts?.[target]?.runUTC||''))return;
   forecast.solarForecasts={...forecast.solarForecasts,[target]:fresh};
   rememberSnapshot(forecast);render();
@@ -73,7 +88,7 @@ $('#modal').onclick=e=>{if(e.target===$('#modal')){
 function choose(d,scroll=false){
   if(!valid(d))return;
   date=d;if(d<anchor||d>=shift(anchor,7))anchor=d;
-  history.replaceState(null,'',(localFile?'#date=':'?date=')+date);
+  history.replaceState(null,'',localFile?'#date='+date:pageQuery(siteId,date));
   $('#modal').close();render();refreshSolar();
   if(scroll)$('.calendar').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -100,7 +115,7 @@ document.addEventListener('click',e=>{
 });
 $('#share').onclick=async()=>{
   const base=localFile?'https://mythouyang666.github.io/meili-light/':location.origin+location.pathname;
-  const url=base+'?date='+date;
+  const url=base+pageQuery(siteId,date);
   try{
     await navigator.clipboard.writeText(url);
     $('#toast').textContent='已复制 '+md(date)+' 的预报链接';
@@ -150,7 +165,7 @@ function summary(k,f){
   if(!f)return !forecast&&!error?'正在核对两套集合预报…':'仅显示天文受光时间，暂无对应气象资料。';
   const best=time(f.time);
   if(f.method===solarMethod){
-    const risk=lowCloudRisk(f)?'EC 和 ICON 均预计沿线低云达七成以上，飞来寺可能看不见主峰。':f.sightlinePenalty>=5?'近场低云和主峰中云可能遮峰。':f.visibilityM<1000?'EC 预计机位能见度仅 '+visibility(f.visibilityM)+'，请留意谷雾。':'参考时刻 '+best+'。';
+    const risk=lowCloudRisk(f)?'EC 和 ICON 均预计沿线低云达七成以上，'+deck.name+'可能看不见主峰。':f.sightlinePenalty>=5?'近场低云和主峰中云可能遮峰。':f.visibilityM<1000?'EC 预计机位能见度仅 '+visibility(f.visibilityM)+'，请留意谷雾。':'参考时刻 '+best+'。';
     return 'EC＋ICON · '+leadLabel(f)+'。'+risk;
   }
   const models=[f.EC,f.GFS].filter(Boolean);
@@ -208,6 +223,12 @@ function render(){
   sky=getSky(date);
   searchAfter(date);
   $('#chosen').textContent=showDate(date);
+  for(const link of document.querySelectorAll('[data-site]')){
+    const id=link.dataset.site;
+    link.href=localFile?pageQuery(id)+'#date='+date:pageQuery(id,date);
+    if(id===siteId)link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
   $('#dates').innerHTML=Array.from({length:7},(_,i)=>{
     const d=shift(anchor,i);
     return '<button data-date="'+d+'" aria-label="'+showDate(d)+'" aria-pressed="'+(d===date)+'"><span>'+(d===today?'今天':dayName(d))+'</span><strong><span class="monthpart'+(d.slice(8)==='01'?' boundary':'')+'">'+d.slice(5,7)+'/</span>'+d.slice(8)+'</strong></button>';
@@ -236,8 +257,8 @@ function render(){
 }
 const criteria={
   solar:'主峰顶日面上缘预计越过东侧地形，至太阳中心高度约 4°。暖色常在窗口前段更明显。',
-  lunarGold:'飞来寺的太阳中心须低于地平线 '+Math.abs(lunarGoldSunLimit)+'°，同时月面照明至少 65%，月光能越过东侧山脊直射主峰，且月亮中心高度低于 4°。这条经验线用于避开较亮的暮光和晨光。即使满足条件，雪峰能否显出暖色仍取决于大气透明度和云况。',
-  silver:'飞来寺的太阳中心须低于地平线 '+Math.abs(silverSunLimit)+'°，月面照明至少 50%，月亮高度至少 4°，光线能直射近似东坡。'
+  lunarGold:deck.name+'的太阳中心须低于地平线 '+Math.abs(lunarGoldSunLimit)+'°，同时月面照明至少 65%，月光能越过东侧山脊直射主峰，且月亮中心高度低于 4°。这条经验线用于避开较亮的暮光和晨光。即使满足条件，雪峰能否显出暖色仍取决于大气透明度和云况。',
+  silver:deck.name+'的太阳中心须低于地平线 '+Math.abs(silverSunLimit)+'°，月面照明至少 50%，月亮高度至少 4°，光线能直射近似东坡。'
 };
 function detail(k){
   const f=data(date)?.[k];
@@ -247,11 +268,11 @@ function detail(k){
   else if(f.method===solarMethod){
     const issue=Date.parse(f.runUTC+'Z');
     body+='<h3>日照金山参考概率　'+f.pct+'%</h3><p>'+leadLabel(f)+'。北京时间 '+md(localDate(issue))+' '+clock(issue)+' 起报，计算日出方向 '+f.az+'°、太阳中心约 0.25° 的受光情况。</p>'+
-      stat('飞来寺机位能见度（EC 预报）',visibility(f.visibilityM),'data')+
+      stat(deck.name+'机位能见度（EC 预报）',visibility(f.visibilityM),'data')+
       stat('机位至主峰遮挡修正','下调 '+f.sightlinePenalty+' 个百分点','data')+
       '<h3>影响观赏的云层</h3><p>以下为 EC / ICON 云量。近场低云影响能否看到山，沿日出光路的高云影响阳光能否到达主峰。</p>';
     for(const [field,label] of [['low','近场低云'],['mid','主峰及周边中云'],['high','日出方向高云指标']])body+=stat(label,percent(f.EC[field])+' / '+percent(f.ICON[field]),'data');
-    body+='<p>参考概率按博主历史次日预报拟合。实拍命中率仍需更多飞来寺现场记录验证。</p>';
+    body+='<p>'+calibrationNote+' 实拍命中率仍需更多当地现场记录验证。</p>';
   }else{
     body+='<h3>参考时刻　'+time(f.time)+' · '+f.pct+'%</h3><p>来光方位 '+f.az+'°，高度 '+f.alt+'°。优先比较两套模式共同覆盖的时刻，取窗口中成员支持率最高的一档。</p>';
     for(const name of ['EC','GFS']){
@@ -267,10 +288,10 @@ function detail(k){
   modal(kinds[k]+'详情',body);
 }
 $('#method').onclick=()=>modal('预报说明',
-  '<h3>观景台与峰顶</h3><p>飞来寺观景台（28.4412°N，98.8762°E），面向约 18.7 公里外的卡瓦格博峰（6,740 米）。地形取自 Mapzen 高程瓦片。沿东侧方位采样并计入地球曲率及近似折射，峰顶和观景台分别计算。山脊遮挡与现场天气可能造成数分钟或更大的偏差。</p>'+
+  '<h3>观景台与峰顶</h3><p>'+deck.name+'观景台（'+deck.lat.toFixed(5)+'°N，'+deck.lon.toFixed(5)+'°E），面向约 '+deck.distanceKm.toFixed(1)+' 公里外的卡瓦格博峰（6,740 米）。地形取自 Mapzen 高程瓦片。沿东侧方位采样并计入地球曲率及近似折射，峰顶和观景台分别计算。山脊遮挡与现场天气可能造成数分钟或更大的偏差。</p>'+
   '<h3>时刻与蓝调</h3><p>全部时间为北京时间。天文晨光按太阳中心高度 −18° 至 −12°，早晚蓝调按 −6° 至 −4°，天文黑夜按低于 −18°。无月黑夜额外要求月亮在水平地平线以下。月面照明为当晚 22 点的估算。日月升落为天文时刻，越岭指观景台可能看见日月圆面的时刻。</p>'+
   Object.keys(kinds).map(k=>'<h3>'+kinds[k]+'</h3><p>'+criteria[k]+'</p>').join('')+
-  '<h3>日照金山</h3><p>近六天优先采用 EC 和 ICON 的同批次逐小时预报。分层云量按 6∶4 汇总，同时检查日出光路、机位能见度、云层消散和机位至主峰的遮挡。只有前一日北京时间 08 时起报与回测时效相同。超出资料范围的日期采用集合趋势。<a href="https://github.com/mythouyang666/meili-light/blob/main/research/solar/单日偏差复核.md">查看逐日回测</a></p>'+
+  '<h3>日照金山</h3><p>近六天优先采用 EC 和 ICON 的同批次逐小时预报。分层云量按 6∶4 汇总，同时检查日出光路、机位能见度、云层消散和机位至主峰的遮挡。只有前一日北京时间 08 时起报与回测时效相同。超出资料范围的日期采用集合趋势。<a href="https://github.com/mythouyang666/meili-light/blob/main/research/solar/单日偏差复核.md">查看飞来寺逐日回测</a></p>'+
   '<h3>月光及远期集合概率</h3><p>使用 Open-Meteo 提供的 EC（IFS，最多 51 个成员）和 GFS（GEFS，最多 31 个成员）。在每个候选时刻，逐成员检查主峰、观景台及来光方向。两模式各算符合条件的成员占比，再等权平均。有一套缺报时仅显示另一套，并注明来源。</p>'+
   '<p>经验判据为主峰和观景台总云量分别不超过 60% 和 75%，主峰 500 hPa 相对湿度低于 88%，观景台 600 hPa 相对湿度低于 90%，两地小时降水均低于 0.2 毫米。光源低于 12° 时，另查主峰以东约 50 公里处最接近来光方向的格点，要求总云量不超过 60%。月光照射按坡度约 45° 的东坡近似。</p>'+
   '<p>每个模式至少要有 80% 成员资料完整。0% 表示没有成员符合条件，100% 表示所有有效成员都符合。两者都不保证实况。天气网格约 25–50 公里，不能分辨局部帽子云、谷雾及每处坡向。预报未用当地实拍样本校准，远期仅宜看趋势。</p>'+
@@ -294,22 +315,22 @@ async function refresh(){
   if(refreshing)return;
   refreshing=true;
   try{
-    try{acceptSnapshot(await publishedSnapshot())}catch{/* Try the model API below. */}
+    try{acceptSnapshot(await publishedSnapshot(siteId))}catch{/* Try the model API below. */}
     if(forecast&&age()<=freshFor){error='';return}
     if(Date.now()-lastAttempt<10*60000)return;
     lastAttempt=Date.now();loadingLive=true;render();
-    acceptSnapshot(await liveSnapshot());
+    acceptSnapshot(await liveSnapshot(siteId));
     error='';
   }catch{error='气象源暂时无法连接，暂无可用的近期预报。'}
   finally{refreshing=false;loadingLive=false;render();refreshSolar()}
 }
-forecast=cachedSnapshot();
+forecast=cachedSnapshot(siteId);
 render();refresh();
 setInterval(refresh,900000);
 function rollover(){
   const next=localDate();
   if(next!==today){
-    const follow=date===today&&!location.search&&!location.hash;
+    const follow=date===today&&!new URLSearchParams(location.search).has('date')&&!location.hash;
     today=next;if(follow)anchor=date=next;
     refresh();
   }

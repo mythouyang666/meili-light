@@ -1,3 +1,4 @@
+import {viewpoints,defaultSite,summit} from './viewpoints.mjs';
 import terrain from './horizon.mjs';
 const A = globalThis.Astronomy;
 export const minute = 60000, hour = 60 * minute, day = 24 * hour;
@@ -12,8 +13,9 @@ export function clock(t, date) {
     new Date(rounded+8*hour).toISOString().slice(11,16);
 }
 export const shift = (date, n) => localDate(midnight(date) + n*day);
-export const site = new A.Observer(28.4412, 98.87618, terrain.ground + 2);
-export const peak = new A.Observer(28.438631, 98.684911, 6740);
+const observers=Object.fromEntries(Object.values(viewpoints).map(({id,lat,lon})=>[id,new A.Observer(lat,lon,terrain.sites[id].ground+2)]));
+export const site=observers[defaultSite];
+export const peak = new A.Observer(summit.lat,summit.lon,summit.height);
 const rad = Math.PI/180;
 const round = Math.round;
 function position(body, time, where) {
@@ -34,20 +36,20 @@ function clearance(p, profile, density, radius) {
 function direct(p, radius) {
   return clearance(p,terrain.peak,0.50,radius)>=0;
 }
-function visibleRise(body, rise) {
+function visibleRise(body, rise, site,profile) {
   if (rise===null) return null;
   for (let i=0;i<=180;i++) {
     const time=rise+i*minute;
-    if (clearance(position(body,time,site),terrain.site,0.71,0.26)>=0) return time;
+    if (clearance(position(body,time,site),profile,0.71,0.26)>=0) return time;
   }
   return null;
 }
-function riseSet(body,direction,start) {
+function riseSetAt(site,body,direction,start) {
   const result=A.SearchRiseSet(body,site,direction,new Date(start),1.01);
   const t=result?.date.getTime();
   return t>=start && t<start+day ? t : null;
 }
-function cross(start,direction,altitude) {
+function crossAt(site,start,direction,altitude) {
   return A.SearchAltitude('Sun',site,direction,new Date(start),1.01,altitude).date.getTime();
 }
 function spans(start,end,accept,step=2*minute) {
@@ -71,7 +73,10 @@ export function phaseName(phase) {
   if (phase<280) return '下弦月';
   return '残月';
 }
-export function skyFor(date) {
+export function skyFor(date,siteId=defaultSite) {
+  const site=observers[siteId],profile=terrain.sites[siteId].profile;
+  const cross=(start,dir,alt)=>crossAt(site,start,dir,alt);
+  const riseSet=(body,dir,start)=>riseSetAt(site,body,dir,start);
   const start=midnight(date);
   const dawn=cross(start,1,-18), nautical=cross(start,1,-12);
   const morning=[cross(start,1,-6),cross(start,1,-4)];
@@ -113,7 +118,7 @@ export function skyFor(date) {
   const az=t=>t===null?null:round(position('Moon',t,site).az);
   return {date,dawn,nautical,morning,evening,nauticalEnd,dark,tomorrow,sunrise,sunset,
     moonrise,moonset,moonAz:az(moonrise),aboveAtSunset,nightRise,nightAz:az(nightRise),
-    sunVisible:visibleRise('Sun',sunrise),moonVisible:visibleRise('Moon',moonrise),
+    sunVisible:visibleRise('Sun',sunrise,site,profile),moonVisible:visibleRise('Moon',moonrise,site,profile),
     phase,fraction,solar,lunarGold,silver,moonless,goldDusk,goldBeforeDusk};
 }
 export const lightDirection = (kind,time) => position(kind==='solar'?'Sun':'Moon',time,peak);

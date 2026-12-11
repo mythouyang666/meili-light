@@ -2,6 +2,7 @@
 // N27E098 ... N29E100.hgt.gz from elevation-tiles-prod/skadi/{Nlat}/.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {viewpoints,summit} from '../public/viewpoints.mjs';
 const root=process.argv[2], tiles=new Map(), rad=Math.PI/180;
 const radius=6371000;
 function elevation(lat,lon){
@@ -30,8 +31,11 @@ function skyline(lat,lon,z,limit){
   }
   return angles;
 }
-const site=[28.4412,98.87618],peak=[28.438631,98.684911];
-const ground=elevation(...site);
-const result={ground,peak:skyline(...peak,6740,150000),site:skyline(...site,ground+2,55000)};
-console.log(ground,elevation(...peak),[59,68,90,116,122].map(az=>[az,result.peak[az*2],result.site[az*2]]));
+const sites={};
+for(const {id,lat,lon} of Object.values(viewpoints)){
+  const ground=elevation(lat,lon);
+  sites[id]={ground,profile:skyline(lat,lon,ground+2,55000)};
+  console.log(id,ground);
+}
+const result={peak:skyline(summit.lat,summit.lon,summit.height,150000),sites};
 writeFileSync('public/horizon.mjs','export default '+JSON.stringify(result)+';\n');
