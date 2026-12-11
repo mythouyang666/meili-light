@@ -138,8 +138,8 @@ function mergedPlot(f,id,model,start,compact,sunAz){
   const samples=rayKm.map((km,i)=>({km,c:v?.ray?.[i]})).filter(p=>Number.isFinite(p.c));
   if(samples.length){
     const best=samples.reduce((a,b)=>b.c>a.c?b:a);
-    const cx=xSun(best.km),atEnd=right-cx<(compact?60:80);
-    rayLabel='<g class="light-tag">'+label(cx+(atEnd?-6:4),Math.min(bottom-6,y(rayHeight(best.km))+19),'光线 '+best.c+'%',atEnd?'end':'start')+'</g>';
+    const cx=xSun(best.km),cy=y(rayHeight(best.km)),roomLeft=cx-left>65;
+    rayLabel='<g class="light-tag">'+label(cx+(roomLeft?-6:5),Math.max(top+14,cy-14),'光线 '+best.c+'%',roomLeft?'end':'start')+'</g>';
   }
   const grid=[2000,4000,6000,8000,10000,12000,14000,16000,18000].map(h=>line(left,y(h),right,y(h),'grid')+label(left-4,y(h)+4,String(h/1000),'end')).join('');
   const ticks=(cx,txt)=>line(cx,bottom,cx,bottom+4,'tick')+label(cx,bottom+17,txt);
@@ -171,7 +171,8 @@ function mergedPlot(f,id,model,start,compact,sunAz){
     line(peakX,y(z.at(-1)),peakX,y(peak),'summit-stem')+drawSight(z[0]+2,'ground-line')+(Number.isFinite(start)?drawSight(start,'raised-line'):'')+
     path(distant,'sun-halo')+path(distant,'sun-line')+path(local,'sun-halo sun-projection')+path(local,'sun-line sun-projection')+sunMarks+arrow(4)+arrow(246)+
     cloudTag('sight')+cloudTag('sun')+sightLabel+rayLabel+'<circle class="summit-dot" cx="'+round(peakX)+'" cy="'+round(y(peak))+'" r="4"/>'+
-    '<g class="peak-tag">'+label(peakX-4,y(peak)-11,'卡瓦格博','end')+label(deckX+4,y(z[0])+15,s.name,'start')+'</g>'+
+    '<g class="peak-tag">'+line(peakX,y(peak)-6,peakX-3,y(peak)-36,'summit-stem')+
+    label(peakX-3,y(peak)-40,'卡瓦格博','end')+label(deckX+4,y(z[0])+15,s.name,'start')+'</g>'+
     solarTicks+sightTicks+
     label((left+deckX)/2,bottom+39,'距主峰 / km')+label((deckX+right)/2,bottom+39,'距'+s.name+' / km')+
     '<g class="probe-mark" style="display:none"><circle r="5"/><path d="M-10 0h6m8 0h6M0 -10v6m0 8v6"/></g></svg>';
