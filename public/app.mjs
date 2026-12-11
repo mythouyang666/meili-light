@@ -2,7 +2,7 @@ import {addCloudProfiles,rayKm} from '../src/cloud-profile.mjs';
 import {proPanel,sectionTop} from './pro.mjs';
 import {sectionResult,inspectCloud} from './transect.mjs';
 import {viewpoints,defaultSite} from './viewpoints.mjs';
-import {solarMethod,solarDates,solarRun,requestSolar} from '../src/solar.mjs';
+import {solarMethod,solarDates,solarRun,solarGeometry,requestSolar} from '../src/solar.mjs';
 import {skyFor,clock,localDate,shift,phaseName,midnight,day,hour,lunarGoldSunLimit,silverSunLimit,nextMoonWindows,moonSearchNights} from './sky.mjs';
 import {freshFor,usableFor,cachedSnapshot,rememberSnapshot,publishedSnapshot,liveSnapshot} from './weather.mjs';
 const $=s=>document.querySelector(s);
@@ -264,8 +264,10 @@ function render(){
   switcher.href=localFile?pageQuery(siteId,null,!professional)+'#date='+date:pageQuery(siteId,date,!professional);
   $('#proPanel').hidden=!professional;
   if(professional){
+    const solar=data(date)?.solar;
+    sectionOptions.sunAz=solar?.diagnostics?.bearing??(sky.referenceAz??=solarGeometry(date,siteId,sky).az);
     const content=$('#proContent');
-    const html=(!forecast&&!error)?'<p class="pro-note">正在读取所选机位的预报…</p>':proPanel(data(date)?.solar,siteId,date,sectionOptions);
+    const html=(!forecast&&!error)?'<p class="pro-note">正在读取所选机位的预报…</p>':proPanel(solar,siteId,date,sectionOptions);
     if(content.savedHTML!==html){content.innerHTML=html;content.savedHTML=html}
     fillMissingProfile(data(date)?.solar);
   }

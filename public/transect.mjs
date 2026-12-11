@@ -59,9 +59,9 @@ export function sectionScenario(f,id,model,choice,top){
 }
 
 function layout(compact){
-  const width=compact?366:850,height=compact?366:432;
-  const left=compact?27:38,right=width-(compact?12:20),top=compact?32:34,bottom=height-52;
-  const split=compact?.45:.47;
+  const width=compact?366:850,height=compact?438:504;
+  const left=compact?27:38,right=width-(compact?12:20),top=compact?104:106,bottom=height-52;
+  const split=compact?.37:.40;
   const x=t=>left+(right-left)*t,y=z=>bottom-(bottom-top)*(z-floor)/(ceiling-floor);
   return {width,height,left,right,top,bottom,split,x,y};
 }
@@ -69,18 +69,52 @@ function groundAt(id,t){
   const a=terrain[id],p=t*(a.length-1),i=Math.floor(p);
   return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(p-i);
 }
-function mergedPlot(f,id,model,start,compact){
+// Along-axis distance is the local horizontal projection of the solar ray.
+// Beyond the deck, compress the far field while retaining native ray distances on its ticks.
+export function sectionAxes(site,sunAz,split){
+  const known=Number.isFinite(sunAz);
+  const propagation=known?(sunAz+180)%360:null;
+  const signed=known?(propagation-site.bearing+540)%360-180:null;
+  const angle=known?Math.abs(signed):null;
+  const far=rayKm.at(-1);
+  // At Meili the rising Sun is on the deck side of the peak throughout the year.
+  const atDeck=site.distanceKm/(known?Math.cos(angle*Math.PI/180):1);
+  const sunT=km=>km<=atDeck?1-(1-split)*km/atDeck:split*(far-km)/(far-atDeck);
+  const sunKm=t=>t>=split?(1-t)*atDeck/(1-split):far-(far-atDeck)*t/split;
+  return {split,atDeck,sunAz,propagation,signed,angle,sunT,sunKm,sightT:u=>split+(1-split)*u};
+}
+const degrees=v=>v.toFixed(1)+'°';
+function compass(site,axis){
+  if(axis.angle===null)return label(38,40,'当日方位待定 · 仅示几何路径','start');
+  const cx=55,cy=43;
+  const polar=(bearing,r)=>[cx+r*Math.sin(bearing*Math.PI/180),cy-r*Math.cos(bearing*Math.PI/180)];
+  const arrow=(bearing,r,cls)=>{
+    const [ex,ey]=polar(bearing,r);
+    return line(cx,cy,ex,ey,cls)+'<path class="'+cls+'" transform="translate('+round(ex)+' '+round(ey)+') rotate('+round(bearing-90)+')" d="M0 0l-6 -2.7v5.4Z"/>';
+  };
+  const arc=[polar(site.bearing,19),polar(axis.propagation,19)].map(p=>p.map(round).join(' '));
+  return '<g class="section-compass">'+label(cx,12,'北')+line(cx,cy,cx,17,'north')+
+    '<path class="angle-arc" d="M'+arc[0]+' A19 19 0 0 '+(axis.signed>=0?1:0)+' '+arc[1]+'"/>'+
+    arrow(site.bearing,35,'view-bearing')+arrow(axis.propagation,32,'light-bearing')+
+    label(98,23,'水平夹角 '+degrees(axis.angle)+'（俯视）','start')+
+    label(98,44,'观景 '+degrees(site.bearing)+'　阳光传播 '+degrees(axis.propagation),'start')+
+    label(98,64,'太阳方位 '+degrees(axis.sunAz)+' · 正北起顺时针','start')+'</g>';
+}
+function mergedPlot(f,id,model,start,compact,sunAz){
   const g=layout(compact),{width,height,left,right,top,bottom,split,x,y}=g;
-  const peakX=x(split),s=viewpoints[id],z=terrain[id],v=f?.diagnostics?.vertical?.[model];
-  const peak=summit.height,far=rayKm.at(-1),az=f?.diagnostics?.bearing;
-  const stations=cloudStations(v,split);
-  const bitmap=cloudBitmap(v,stations,compact);
-  const field=bitmap?'<image class="cloud-field" x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'" preserveAspectRatio="none" href="'+bitmap+'"/>':'';
-  const xSight=t=>x(t*split),xSun=km=>x(split+(1-split)*km/far);
+  const deckX=x(split),peakX=right,s=viewpoints[id],z=terrain[id],v=f?.diagnostics?.vertical?.[model];
+  const peak=summit.height,far=rayKm.at(-1),axis=sectionAxes(s,sunAz,split);
+  const {sight,sun}=cloudStations(v);
+  function image(cols,plane,x1,x2,from,to){
+    const bitmap=cloudBitmap(v,cols,compact,plane,from,to);
+    return bitmap?'<image class="cloud-field" data-plane="'+plane+'" x="'+round(x1)+'" y="'+top+'" width="'+round(x2-x1)+'" height="'+(bottom-top)+'" preserveAspectRatio="none" href="'+bitmap+'"/>':'';
+  }
+  const field=image(sun,'sun',left,deckX,1,axis.atDeck/far)+image(sight,'sight',deckX,right,0,1);
+  const xSight=t=>x(axis.sightT(t)),xSun=km=>x(axis.sunT(km));
   const landscape=z.map((h,i)=>[xSight(i/(z.length-1)),y(h)]);
-  const sight=(h,style)=>path(Array.from({length:33},(_,i)=>[xSight(i/32),y(sightHeight(h,i/32,s.distanceKm))]),style)+
-    '<circle class="'+style+' origin" cx="'+left+'" cy="'+round(y(h))+'" r="3.5"/>';
-  const sunPoints=Array.from({length:81},(_,i)=>{const km=far*(1-i/80);return [xSun(km),y(rayHeight(km))]});
+  const drawSight=(h,style)=>path(Array.from({length:33},(_,i)=>[xSight(i/32),y(sightHeight(h,i/32,s.distanceKm))]),style)+
+    '<circle class="'+style+' origin" cx="'+round(deckX)+'" cy="'+round(y(h))+'" r="3.5"/>';
+  const sunPoints=(from,to)=>Array.from({length:49},(_,i)=>{const km=from+(to-from)*i/48;return [xSun(km),y(rayHeight(km))]});
   function arrow(km){
     const xx=xSun(km),yy=y(rayHeight(km)),rotation=Math.atan2(y(rayHeight(km-1))-yy,xSun(km-1)-xx)*180/Math.PI;
     return '<path class="sun-arrow" transform="translate('+round(xx)+' '+round(yy)+') rotate('+round(rotation)+')" d="M5 0L-4 -3.4L-2 0L-4 3.4Z"/>';
@@ -96,7 +130,7 @@ function mergedPlot(f,id,model,start,compact){
   }).filter(p=>Number.isFinite(p.c)&&p.c>=35).sort((a,b)=>b.c-a.c)[0];
   let sightLabel='';
   if(front){
-    const cx=xSight(front.t),cy=y(front.h),endX=Math.max(left+5,Math.min(cx-6,peakX-(compact?80:87)));
+    const cx=xSight(front.t),cy=y(front.h),endX=Math.max(deckX+2,Math.min(cx-6,peakX-(compact?80:87)));
     sightLabel='<g class="sight-tag">'+line(cx,cy,endX+9,cy-20,'leader')+
       '<circle cx="'+round(cx)+'" cy="'+round(cy)+'" r="3"/>'+label(endX,cy-24,'视线 '+front.c+'%','start')+'</g>';
   }
@@ -109,55 +143,56 @@ function mergedPlot(f,id,model,start,compact){
   }
   const grid=[2000,4000,6000,8000,10000,12000,14000,16000,18000].map(h=>line(left,y(h),right,y(h),'grid')+label(left-4,y(h)+4,String(h/1000),'end')).join('');
   const ticks=(cx,txt)=>line(cx,bottom,cx,bottom+4,'tick')+label(cx,bottom+17,txt);
-  const leftTicks=(compact?[0,.5]:[0,.25,.5,.75]).map(t=>ticks(xSight(t),t===0?'0':(t*s.distanceKm).toFixed(1))).join('');
-  const rightTicks=(compact?[146,275,382]:rayKm).map(k=>ticks(xSun(k),String(k))).join('');
-  // Label a cloudy sampled level on each side, in addition to point readout.
+  const sightTicks=(compact?[0,.5,1]:sectionFractions).map(t=>ticks(xSight(t),t===0?'0':(t*s.distanceKm).toFixed(1))).join('');
+  const solarTicks=(compact?[146,382]:[95,146,210,275,330,382]).map(k=>ticks(xSun(k),String(k))).join('');
   const cloudTag=side=>{
     let chosen;
-    for(const [i,station] of stations.entries()){
-      if(side==='sight'?(i===0||i>=4):i<=4)continue;
+    const cols=side==='sight'?sight.slice(1,-1):sun.slice(1);
+    for(const station of cols){
       for(const row of station.profile||[]){
         if(!goodRow(row))continue;
         const [h,c]=row;
-        if(c<25||h>ceiling-500||h<(side==='sight'?groundAt(id,sectionFractions[i])+150:floor+250))continue;
+        if(c<25||h>ceiling-500||h<(side==='sight'?groundAt(id,station.t)+150:floor+250))continue;
         if(!chosen||c>chosen.c)chosen={t:station.t,h,c};
       }
     }
     if(!chosen)return '';
-    const xx=x(chosen.t),yy=y(chosen.h),toLeft=right-xx<48;
+    const xx=side==='sight'?xSight(chosen.t):xSun(chosen.t*far),yy=y(chosen.h),toLeft=right-xx<48;
     return '<g class="cloud-tag"><circle cx="'+round(xx)+'" cy="'+round(yy)+'" r="2.8"/>'+
       label(xx+(toLeft?-5:5),yy-5,chosen.c+'%',toLeft?'end':'start')+'</g>';
   };
-  const dir=Number.isFinite(az)?Math.round(az)+'°':'仅示几何路径';
-  return '<svg class="section-svg merged-section" viewBox="0 0 '+width+' '+height+'" tabindex="0" role="group" aria-label="'+s.name+'至卡瓦格博再沿日出方向的云量、视线和日出光路。点击读数，左右键选择采样点，上下键调整海拔。">'+
+  const distant=sunPoints(far,axis.atDeck),local=sunPoints(axis.atDeck,0);
+  return '<svg class="section-svg merged-section" viewBox="0 0 '+width+' '+height+'" tabindex="0" role="group" aria-label="'+s.name+'在左、卡瓦格博在右。晨光从左向右照向峰顶。点击读数，左右键选择采样点，上下键调整海拔。">'+
     '<defs><pattern id="section-gap" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#151e2c"/><path d="M-1,1l2,-2M0,7l7,-7M6,8l2,-2" stroke="#3a4653" stroke-width=".9"/></pattern></defs>'+
-    label(left,16,'海拔 km','start')+
-    '<g class="route-title">'+label((left+peakX)/2,top-4,'观景视线')+label((right+peakX)/2,top-4,'← 日出光路 · '+dir)+'</g>'+
+    compass(s,axis)+label(left,top-21,'海拔 km','start')+
+    '<g class="route-title">'+label((left+deckX)/2,top-4,'日出侧 →')+label((deckX+right)/2,top-4,s.name+' → 主峰')+'</g>'+
     '<rect x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'" fill="url(#section-gap)"/>'+field+grid+
-    line(peakX,top,peakX,bottom,'fold')+path([[left,bottom],...landscape,[peakX,bottom]],'land')+path(landscape,'ridge')+
-    line(peakX,y(z.at(-1)),peakX,y(peak),'summit-stem')+sight(z[0]+2,'ground-line')+(Number.isFinite(start)?sight(start,'raised-line'):'')+
-    path(sunPoints,'sun-halo')+path(sunPoints,'sun-line')+sunMarks+arrow(22)+arrow(246)+
+    line(deckX,top,deckX,bottom,'fold')+path([[deckX,bottom],...landscape,[peakX,bottom]],'land')+path(landscape,'ridge')+
+    line(peakX,y(z.at(-1)),peakX,y(peak),'summit-stem')+drawSight(z[0]+2,'ground-line')+(Number.isFinite(start)?drawSight(start,'raised-line'):'')+
+    path(distant,'sun-halo')+path(distant,'sun-line')+path(local,'sun-halo sun-projection')+path(local,'sun-line sun-projection')+sunMarks+arrow(4)+arrow(246)+
     cloudTag('sight')+cloudTag('sun')+sightLabel+rayLabel+'<circle class="summit-dot" cx="'+round(peakX)+'" cy="'+round(y(peak))+'" r="4"/>'+
-    '<g class="peak-tag">'+label(peakX-4,y(peak)-11,'卡瓦格博','end')+'</g>'+
-    leftTicks+ticks(peakX,compact?'峰':'峰顶')+rightTicks+
-    label((left+peakX)/2,bottom+39,'距'+s.name+' / km')+label((right+peakX)/2,bottom+39,'距主峰 / km')+
+    '<g class="peak-tag">'+label(peakX-4,y(peak)-11,'卡瓦格博','end')+label(deckX+4,y(z[0])+15,s.name,'start')+'</g>'+
+    solarTicks+sightTicks+
+    label((left+deckX)/2,bottom+39,'距主峰 / km')+label((deckX+right)/2,bottom+39,'距'+s.name+' / km')+
     '<g class="probe-mark" style="display:none"><circle r="5"/><path d="M-10 0h6m8 0h6M0 -10v6m0 8v6"/></g></svg>';
 }
 
-export function inspectCloud(event,f,id,{model,compact}){
+export function inspectCloud(event,f,id,{model,compact,sunAz}){
   const svg=event.target.closest?.('.merged-section');
   if(!svg)return;
   const g=layout(compact),mark=svg.querySelector('.probe-mark'),v=f?.diagnostics?.vertical?.[model];
-  const stations=cloudStations(v,g.split),s=viewpoints[id],far=rayKm.at(-1);
-  let t=Number(mark.dataset.t??g.split),z=Number(mark.dataset.z??summit.height);
+  const s=viewpoints[id],far=rayKm.at(-1),axis=sectionAxes(s,f?.diagnostics?.bearing??sunAz,g.split);
+  const {sight,sun}=cloudStations(v);
+  const stops=[...rayKm.slice().reverse().map(k=>axis.sunT(k)),...sectionFractions.map(u=>axis.sightT(u))];
+  let t=Number(mark.dataset.t??1),z=Number(mark.dataset.z??summit.height),onRay=false;
   if(event.type==='keydown'){
-    const next=stations.find(p=>p.t>t+.00001),prev=stations.filter(p=>p.t<t-.00001).at(-1);
+    const next=stops.find(u=>u>t+.00001),prev=stops.filter(u=>u<t-.00001).at(-1);
     switch(event.key){
-      case 'ArrowLeft':t=prev?.t??0;break;
-      case 'ArrowRight':t=next?.t??1;break;
+      case 'ArrowLeft':t=prev??0;break;
+      case 'ArrowRight':t=next??1;break;
       case 'ArrowUp':z=Math.min(ceiling,z+500);break;
       case 'ArrowDown':z=Math.max(floor,z-500);break;
-      case 'Home':t=g.split;z=summit.height;break;
+      case 'Home':t=1;z=summit.height;break;
       default:return;
     }
     event.preventDefault();
@@ -167,23 +202,24 @@ export function inspectCloud(event,f,id,{model,compact}){
     const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(ctm.inverse());
     if(p.x<g.left-4||p.x>g.right+4||p.y<g.top-4||p.y>g.bottom+4)return;
     t=Math.max(0,Math.min(1,(p.x-g.left)/(g.right-g.left)));
-    const station=stations.find(a=>Math.abs(g.x(a.t)-p.x)<3);
-    if(station)t=station.t;
+    const stop=stops.find(u=>Math.abs(g.x(u)-p.x)<3);
+    if(stop!==undefined)t=stop;
     z=Math.round(Math.max(floor,Math.min(ceiling,floor+(g.bottom-p.y)*(ceiling-floor)/(g.bottom-g.top))));
-    if(t>=g.split){
-      const lightZ=rayHeight((t-g.split)/(1-g.split)*far);
-      if(Math.abs(g.y(lightZ)-p.y)<=6)z=lightZ;
-    }
+    const lightZ=rayHeight(axis.sunKm(t));
+    onRay=Math.abs(g.y(lightZ)-p.y)<=5;
+    if(onRay)z=lightZ;
   }
-  const sight=t<g.split,isPeak=Math.abs(t-g.split)<1e-8;
-  const km=sight?t/g.split*s.distanceKm:(t-g.split)/(1-g.split)*far;
-  const location=isPeak?'峰顶所在位置':sight?'距'+s.name+' '+km.toFixed(1)+' km':'日出方向距主峰 '+km.toFixed(1)+' km';
-  const below=(sight&&z<groundAt(id,t/g.split))||(isPeak&&z<summit.height);
-  let cover=fieldCover(stations,t,z);
-  // Older snapshots may have the ray-point value but no surrounding column.
-  const rayIndex=rayKm.findIndex(d=>Math.abs(km-d)<.001);
-  if(!sight&&z===rayHeight(km)&&!Number.isFinite(cover))cover=isPeak?v?.peak:v?.ray?.[rayIndex];
-  const status=below?'地形内':Number.isFinite(cover)?'云量 '+Math.round(cover)+'%':'此高度缺资料';
+  const local=t>=g.split,isPeak=Math.abs(t-1)<1e-8;
+  const u=(t-g.split)/(1-g.split),rayDistance=axis.sunKm(t);
+  const alongSun=!local||onRay;
+  const location=isPeak?'峰顶所在位置':alongSun?(onRay?'光线上，':'日出方向，')+'距主峰 '+rayDistance.toFixed(1)+' km':
+    '观景方向，距'+s.name+' '+(u*s.distanceKm).toFixed(1)+' km';
+  const below=local&&!onRay&&z<(isPeak?summit.height:groundAt(id,u));
+  let cover=alongSun?fieldCover(sun,rayDistance/far,z):fieldCover(sight,u,z);
+  const rayIndex=rayKm.findIndex(k=>Math.abs(k-rayDistance)<.001);
+  if((alongSun||isPeak)&&z===rayHeight(rayDistance)&&!Number.isFinite(cover))cover=isPeak?v?.peak:v?.ray?.[rayIndex];
+  const interpolated=onRay&&!isPeak&&rayIndex<0;
+  const status=below?'地形内':Number.isFinite(cover)?(interpolated?'光路插值云量 ':'云量 ')+Math.round(cover)+'%':'此高度缺资料';
   svg.parentElement.querySelector('.cloud-probe').textContent=location+' · 海拔 '+metres(z)+' · '+status;
   mark.dataset.t=t;mark.dataset.z=z;mark.style.display='';
   mark.setAttribute('transform','translate('+round(g.x(t))+' '+round(g.y(z))+')');
@@ -210,15 +246,15 @@ function lightReading(v){
   const m=sampled.reduce((best,p)=>p.c>best.c?p:best);
   return '光路上 '+sampled.length+' 个有资料的采样点中，'+(m.c===0?'光线高度云量均为 0%。':'距主峰 '+m.km+' km 处的云量最高，为 '+m.c+'%（海拔 '+metres(rayHeight(m.km))+'）。');
 }
-export function sectionResult(f,id,{model='EC',choice='auto',compact=false}={},top){
+export function sectionResult(f,id,{model='EC',choice='auto',compact=false,sunAz}={},top){
   const v=f?.diagnostics?.vertical?.[model],profiles=v?.section||[];
   const result=sectionScenario(f,id,model,choice,top);
   const origin=Number.isFinite(result.start)?(choice==='auto'?'机位低云上方参考视点':'假设视点')+' · 海拔 '+metres(result.start):'机位云顶待定';
   return '<div class="section-legend">'+key('ground','地面视线')+key('raised','抬高后视线')+key('sun','日出光路')+key('base','估计云底')+key('top','估计云顶')+'</div>'+
     scaleKey+
-    mergedPlot(f,id,model,result.start,compact)+
+    mergedPlot(f,id,model,result.start,compact,f?.diagnostics?.bearing??sunAz)+
     '<p class="cloud-probe" role="status">点图查看该位置的距离、海拔和云量。</p>'+
-    '<p class="section-caption">左侧沿观景方向，右侧沿日出方向，横向距离分别标度。绿色起表示云量达到 65%，米白色表示达到 90%。</p>'+
+    '<p class="section-caption">金色箭头从日出侧照向峰顶。机位以左的底色取自光路云层，机位至主峰的底色取自观景视线。金色虚线是光路在观景剖面上的投影，点选它可读实际光路方向的估计云量。</p>'+
     '<p class="section-reading" role="status"><strong>'+origin+'</strong>　'+result.text+'</p>'+
     '<p class="light-reading"><strong>阳光经过的云层</strong>　'+lightReading(v)+'</p>'+
     reportColumns(profiles,id,result.start);
@@ -230,6 +266,6 @@ export function sectionFigure(f,id,options,top){
     '<div class="section-controls"><label>气象模式 <select id="section-model">'+['EC','ICON'].map(m=>option(m,m,model)).join('')+'</select></label>'+
     '<label>观察视点 <select id="section-eye">'+option('auto','按机位云顶估算',choice)+offsets.map(m=>option(m,'假设高出机位 '+m+' m',choice)).join('')+'</select></label></div>'+
     '<div id="section-result">'+sectionResult(f,id,options,top)+'</div>'+
-    '<details><summary>如何读这张剖面图</summary><p class="pro-note">地形沿观景台至主峰的大圆线取 257 个高程点，主峰瞄准高度取 6,740 米。云量沿途取五根气压层剖面，相邻位置可能属于同一模式格点。峰顶另一侧沿当天日出方向再取七根云量剖面。色带由相邻有效采样柱按距离和海拔线性插值，百分数标注来自采样层。云量跨过 65% 的高度标作估计云底或云顶。斜纹表示层间缺测、超出覆盖或层距过大；靠近谷底时尤其常见。</p>'+
-    '<p class="pro-note">自动视点取机位低云从多云转为少云的高度区间上界。也可以手动比较不同的假设视点，文字结论只评价当前所选模式。视线通畅与主峰能否受光分别判断。金色箭头指向受光的主峰，两个方向共用同一海拔轴。光线上实心圆为有资料的采样点，空心虚线圆为缺测。模型无法解析实时云顶或给出飞行高度。</p></details></figure>';
+    '<details><summary>如何读这张剖面图</summary><p class="pro-note">地形沿观景台至主峰的大圆线取 257 个高程点，主峰瞄准高度取 6,740 米。云量沿途取五根气压层剖面，相邻位置可能属于同一模式格点。从峰顶朝当天日出方位另取七根云量剖面。色带由相邻有效采样柱按距离和海拔线性插值，百分数标注来自采样层。云量跨过 65% 的高度标作估计云底或云顶。斜纹表示层间缺测、超出覆盖或层距过大；靠近谷底时尤其常见。</p>'+
+    '<p class="pro-note">自动视点取机位低云从多云转为少云的高度区间上界。也可以手动比较不同的假设视点，文字结论只评价当前所选模式。视线通畅与主峰能否受光分别判断。俯视图的夹角按阳光传播方位与机位朝向的最小水平角计算。左段刻度为沿太阳方位到主峰的距离，右段刻度为沿观景方向到机位的距离，机位附近的水平比例放大。金色虚线使用沿观景方向的水平投影距离，虚线上的云量由光路上的预报柱插值。光线上实心圆为有资料的采样点，空心虚线圆为缺测。模型无法解析实时云顶或给出飞行高度。</p></details></figure>';
 }

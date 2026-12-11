@@ -199,7 +199,7 @@ dialog{padding:19px}
 .section-legend .key-ground,.section-legend .key-raised,.section-legend .key-base,.section-legend .key-top{height:0;border-radius:0}
 .key-ground{border-top:3px solid #fff2dc}.key-raised{border-top:3px dashed #ff9bb7}
 .key-base{border-top:2px dashed #74e6d4}.key-top{border-top:2px solid #c5adff}
-.section-legend .key-sun{height:3px;background:#ffbb45;position:relative}.key-sun:after{content:"";position:absolute;left:-1px;top:-3px;border:4px solid transparent;border-right:6px solid #ffbb45;border-left:0}
+.section-legend .key-sun{height:3px;background:#ffbb45;position:relative}.key-sun:after{content:"";position:absolute;right:-1px;top:-3px;border:4px solid transparent;border-left:6px solid #ffbb45;border-right:0}
 .key-gap{background:repeating-linear-gradient(135deg,#1a2634,#1a2634 3px,#5b6b76 4px,#1a2634 5px)}
 .section-svg{display:block;width:100%;max-width:800px;height:auto;margin:5px auto 6px;overflow:visible}
 .section-svg text{font:12px system-ui,sans-serif;fill:#c2d1df}
@@ -216,7 +216,7 @@ dialog{padding:19px}
 .section-svg .ray-unknown{fill:#1a2430;stroke:#ffdd91;stroke-dasharray:2 2}
 .section-svg .peak-tag text,.section-svg .cloud-tag text,.section-svg .light-tag text,.section-svg .sight-tag text{fill:white;font-weight:650;stroke:#132738;stroke-width:3;stroke-linejoin:round;paint-order:stroke}
 .section-svg .light-tag text{fill:#ffdf89}.section-svg .sight-tag text{fill:#ffe0e7}.sight-tag .leader{stroke:#f7c6d4;stroke-width:1}.sight-tag circle{fill:#f8cede;stroke:#442b3a}.section-svg .cloud-tag circle{fill:#fff;stroke:#334657;stroke-width:1}
-.section-svg .route-title text{fill:#dde8f3;font-weight:600}.section-svg .route-title text:last-child{fill:#ffd077}
+.section-svg .route-title text{fill:#dde8f3;font-weight:600}.section-svg .route-title text:first-child{fill:#ffd077}
 .section-svg .probe-mark{stroke:#fff;fill:none;stroke-width:2;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
 .merged-section{cursor:crosshair;max-width:970px}.merged-section:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .scale-key{max-width:970px;margin:12px auto 3px}
@@ -233,3 +233,10 @@ dialog{padding:19px}
   .section-controls{gap:6px 10px}.section-controls label{font-size:12px;gap:4px}.section-controls select{padding:3px 4px}
   .section-svg text{font-size:14px}.section-legend{gap:4px 9px}.section-reading{font-size:13px}
 }
+
+.section-svg .sun-projection{stroke-dasharray:7 4}
+.section-compass .north{stroke:#768795;stroke-dasharray:2 2}
+.section-compass .angle-arc{fill:none;stroke:#e6f0f4;stroke-width:1.3}
+.section-compass .view-bearing{stroke:#fff2dc;fill:#fff2dc;stroke-width:1.8}
+.section-compass .light-bearing{stroke:#ffcc62;fill:#ffcc62;stroke-width:1.8}
+.section-compass text:nth-last-child(3){font-weight:700;fill:#ffdf9c}

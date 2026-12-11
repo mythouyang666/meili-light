@@ -4,7 +4,7 @@ import Astronomy from '../public/assets/astronomy-2.1.19.js';
 import {viewpoints,summit,sightPoint} from '../public/viewpoints.mjs';
 import terrain from '../public/section-terrain.mjs';
 globalThis.Astronomy=Astronomy;
-const {layerBands,sectionScenario,sectionResult,sightHeight}=await import('../public/transect.mjs');
+const {layerBands,sectionScenario,sectionResult,sightHeight,sectionAxes}=await import('../public/transect.mjs');
 
 test('The sampled terrain matches each actual deck and the surveyed summit is a separate target',()=>{
   for(const [id,site] of Object.entries(viewpoints)){
@@ -52,15 +52,15 @@ test('Sunward and sightline clouds share only the summit and unknown vertical la
   const column=c=>[[4000,c],[6000,c],[8000,c]];
   const v={section:[column(10),column(80),column(80),column(80),column(40)],
     rayProfiles:[column(0),column(100),[],column(20),column(20),column(20),column(20)]};
-  const s=cloudStations(v,.45);
-  assert.equal(s.length,12);
-  assert.equal(fieldCover(s,.45,6740),40);
-  assert.equal(fieldCover(s,.225,6740),80);
-  assert.equal(fieldCover(s,(s[5].t+s[6].t)/2,6740).toFixed(1),'50.0');
-  assert.equal(fieldCover(s,(s[6].t+s[7].t)/2,6740),null);
+  const {sight,sun}=cloudStations(v);
+  assert.equal(sight.length,5);assert.equal(sun.length,8);
+  assert.equal(fieldCover(sight,1,6740),40);assert.equal(fieldCover(sun,0,6740),40);
+  assert.equal(fieldCover(sight,.5,6740),80);
+  assert.equal(fieldCover(sun,(sun[1].t+sun[2].t)/2,6740).toFixed(1),'50.0');
+  assert.equal(fieldCover(sun,(sun[2].t+sun[3].t)/2,6740),null);
   assert.equal(levelCover([[4000,80],[null,null],[7000,10]],5000),null);
   assert.equal(levelCover([[4000,80],[8000,10]],5000),null);
-  const pixels=cloudPixels(s,101,34),offset=(x,y)=>(y*101+x)*4;
+  const pixels=cloudPixels(sight,101,34),offset=(x,y)=>(y*101+x)*4;
   assert.equal(pixels[offset(0,4)+3],0);
   assert.equal(pixels[offset(0,24)+3],255);
   assert.ok(pixels[offset(22,24)]>pixels[offset(0,24)]);
@@ -77,7 +77,7 @@ test('The legend, cloud field and sunlight markers use the same distinct percent
     for(let c=band.min;c<=band.max;c++)assert.equal(coverBand(c),band);
     const p=[[5000,band.max],[7000,band.max]],section=Array(5).fill(p),rayProfiles=Array(7).fill(p);
     const v={section,rayProfiles,ray:Array(7).fill(band.max)};
-    const px=cloudPixels(cloudStations(v,.45),3,34),pos=4*(24*3+1);
+    const px=cloudPixels(cloudStations(v).sight,3,34),pos=4*(24*3+1);
     assert.deepEqual([...px.slice(pos,pos+4)],[...rgb(band.color),255]);
     const html=sectionResult({diagnostics:{vertical:{EC:v}}},'feilaisi');
     assert.ok(html.includes('background:'+band.color+';color:'+band.ink));
@@ -86,5 +86,30 @@ test('The legend, cloud field and sunlight markers use the same distinct percent
     assert.ok(lightness-previousLightness>=9);
     assert.ok((Math.max(y,ink)+.05)/(Math.min(y,ink)+.05)>=4.5);
     previousLightness=lightness;
+  }
+});
+
+test('Morning light and the viewing line point right and converge at the surveyed summit',async()=>{
+  const {solarGeometry}=await import('../src/solar.mjs');
+  const {rayKm}=await import('../src/cloud-profile.mjs');
+  for(const site of Object.values(viewpoints)){
+    for(const date of ['2026-12-16','2026-06-21']){
+      const {az}=solarGeometry(date,site.id),a=sectionAxes(site,az,.37);
+      assert.ok(a.angle>15&&a.angle<35);
+      assert.ok(date.endsWith('12-16')?a.signed>0:a.signed<0);
+      assert.ok(Math.abs(a.propagation-(az+180))<1e-8);
+      assert.equal(a.sightT(0),a.split);assert.equal(a.sightT(1),1);
+      assert.equal(a.sunT(382),0);assert.equal(a.sunT(0),1);
+      assert.ok(Math.abs(a.sunT(a.atDeck)-a.split)<1e-10);
+      for(const km of [0,5,a.atDeck,...rayKm]){
+        assert.ok(Math.abs(a.sunKm(a.sunT(km))-km)<1e-8);
+        if(km>0)assert.ok(a.sunT(km-1)>a.sunT(km));
+      }
+      const html=sectionResult(null,site.id,{sunAz:az,compact:true});
+      assert.ok(html.includes('水平夹角 '+a.angle.toFixed(1)+'°'));
+      assert.ok(html.includes(site.name+' → 主峰'));
+      assert.ok(html.includes('阳光传播 '+a.propagation.toFixed(1)+'°'));
+      assert.doesNotMatch(html,/← 日出光路|NaN/);
+    }
   }
 });

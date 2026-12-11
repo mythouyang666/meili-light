@@ -8,8 +8,7 @@ const fields=['cloud_cover_low','cloud_cover_mid','cloud_cover_high','visibility
 const radians=Math.PI/180, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 export const solarMethod='feilaisi-ec-icon-v2';
-export function solarGeometry(date,siteId=defaultSite){
-  const sky=skyFor(date,siteId);
+export function solarGeometry(date,siteId=defaultSite,sky=skyFor(date,siteId)){
   const t=globalThis.Astronomy.SearchAltitude('Sun',peak,1,new Date(sky.dawn),.5,.25).date.getTime();
   return {date,siteId,centre:t,az:lightDirection('solar',t).az,lit:sky.solar.some(([a,b])=>a<=t&&t<b)};
 }

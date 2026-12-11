@@ -1,5 +1,4 @@
-// Scalar cloud cover over an unfolded route. Columns are ordered from the
-// observation deck to the summit, then from the summit toward the rising Sun.
+// Keep each direction's measured columns on its own distance axis.
 import {rayKm,sectionFractions} from '../src/cloud-profile.mjs';
 
 // Ordered by lightness as well as hue. 35% and 65% match the diagnostic thresholds.
@@ -29,9 +28,10 @@ export function levelCover(p,z){
   }
   return null;
 }
-export function cloudStations(v,split){
-  const sight=sectionFractions.map((t,i)=>({t:split*t,profile:v?.section?.[i]}));
-  return [...sight,...rayKm.map((km,i)=>({t:split+(1-split)*km/rayKm.at(-1),profile:v?.rayProfiles?.[i]}))];
+export function cloudStations(v){
+  const sight=sectionFractions.map((t,i)=>({t,profile:v?.section?.[i]}));
+  const sun=[{t:0,profile:sight.at(-1).profile},...rayKm.map((km,i)=>({t:km/rayKm.at(-1),profile:v?.rayProfiles?.[i]}))];
+  return {sight,sun};
 }
 function bracket(stations,t){
   let i=1;
@@ -51,11 +51,11 @@ export function fieldCover(stations,t,z){
 export const floor=1500,ceiling=18000;
 // The same interpolation drives the chart and the numerical readout. Blank
 // pixels expose the SVG hatch under the image, including gaps in one column.
-export function cloudPixels(stations,width,height){
+export function cloudPixels(stations,width,height,from=0,to=1){
   const columns=stations.map(s=>Array.from({length:height},(_,j)=>levelCover(s.profile,ceiling-j*(ceiling-floor)/(height-1))));
   const pixels=new Uint8ClampedArray(width*height*4);
   for(let x=0;x<width;x++){
-    const [i,w]=bracket(stations,x/(width-1));
+    const [i,w]=bracket(stations,from+(to-from)*x/(width-1));
     let prev=null;
     for(let j=0;j<height;j++){
       const raw=mix(columns[i-1][j],columns[i][j],w);
@@ -74,16 +74,16 @@ export function cloudPixels(stations,width,height){
   return pixels;
 }
 const bitmaps=new WeakMap();
-export function cloudBitmap(v,stations,compact){
+export function cloudBitmap(v,stations,compact,plane,from=0,to=1){
   if(!v||typeof document==='undefined')return '';
-  const key=compact?'mobile':'desktop',cache=bitmaps.get(v)||{};
+  const key=[plane,compact,from,to].join('/'),cache=bitmaps.get(v)||{};
   if(cache[key])return cache[key];
   const canvas=document.createElement('canvas');
   canvas.width=compact?480:850;canvas.height=compact?370:395;
   const ctx=canvas.getContext('2d');
   if(!ctx)return '';
   const frame=ctx.createImageData(canvas.width,canvas.height);
-  frame.data.set(cloudPixels(stations,canvas.width,canvas.height));
+  frame.data.set(cloudPixels(stations,canvas.width,canvas.height,from,to));
   ctx.putImageData(frame,0,0);
   cache[key]=canvas.toDataURL('image/png');bitmaps.set(v,cache);
   return cache[key];
